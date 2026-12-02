@@ -1,0 +1,4 @@
+﻿nombre;formulario;institucion;periodicidad;regla;parametro;responsable_email;suplente_email;requiere_revision;implica_pago;exigir_comprobante;notas
+Informe mensual de operaciones;BCR-01;BCR;MENSUAL;HABILES;5;coordinacion@empresa.com;sustituto@empresa.com;NO;NO;;Ejemplo: borrar esta fila
+Licencia de funcionamiento municipal;;Alcaldía;ANUAL;FECHAS;28/02;coordinacion@empresa.com;sustituto@empresa.com;SI;SI;SI;Ejemplo
+Entrega de estados financieros al banco;;Banco;UNICA;UNICA;15/03/2027;coordinacion@empresa.com;;NO;NO;NO;Evento único

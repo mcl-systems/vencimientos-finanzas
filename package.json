@@ -1,0 +1,11 @@
+{
+  "name": "vencimientos-finanzas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Alertas de vencimientos fiscales y regulatorios para el área financiera",
+  "scripts": {
+    "sync": "cp web/js/reglas.js apps-script/Reglas.gs && cp web/js/catalogo.js apps-script/Catalogo.gs && cp web/js/nucleo.js apps-script/Nucleo.gs",
+    "manual": "python3 tools/construir-manual.py",
+    "test": "node --test tests/*.test.js"
+  }
+}

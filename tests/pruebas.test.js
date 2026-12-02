@@ -1,0 +1,348 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const R = require('../web/js/reglas.js');
+const Catalogo = require('../web/js/catalogo.js');
+const { crearEntorno, entornoConEquipo } = require('./memoria.js');
+
+const raiz = path.join(__dirname, '..');
+const FER = R.conjuntoFeriados(Catalogo.FERIADOS);
+const ob = (o) => ({ periodicidad: 'MENSUAL', regla: 'HABILES', parametro: '10', ...o });
+const fecha = (o, anio, periodo) => R.calcularVencimientos(ob(o), anio, FER).find((x) => x.periodo === periodo)?.fecha;
+
+test('archivos compartidos sincronizados con Apps Script', () => {
+  for (const [web, gs] of [['reglas.js', 'Reglas.gs'], ['catalogo.js', 'Catalogo.gs'], ['nucleo.js', 'Nucleo.gs']]) {
+    const a = fs.readFileSync(path.join(raiz, 'web/js', web), 'utf8');
+    const b = fs.readFileSync(path.join(raiz, 'apps-script', gs), 'utf8');
+    assert.equal(a, b, `${web} y ${gs} son distintos: ejecuta npm run sync`);
+  }
+});
+
+test('10 días hábiles del mes siguiente con feriados 2026', () => {
+  assert.equal(fecha({}, 2026, '2026-01'), '2026-02-13'); // F-07 enero
+  assert.equal(fecha({}, 2026, '2025-12'), '2026-01-16'); // 1 y 2 de enero son asueto
+  assert.equal(fecha({}, 2026, '2026-03'), '2026-04-20'); // Semana Santa 1–6 abril
+  assert.equal(fecha({}, 2026, '2026-07'), '2026-08-20'); // fiestas agosto 3–6
+  assert.equal(fecha({ parametro: '15' }, 2026, '2026-01'), '2026-02-20'); // F-930
+});
+
+test('fechas fijas se corren al siguiente día hábil', () => {
+  const f910 = R.calcularVencimientos(ob({ regla: 'FECHAS', periodicidad: 'ANUAL', parametro: '01-31' }), 2026, FER);
+  assert.deepEqual(f910.map((x) => x.fecha), ['2026-02-02']); // 31 ene 2026 = sábado
+  const f987 = R.calcularVencimientos(ob({ regla: 'FECHAS', periodicidad: 'SEMESTRAL', parametro: '01-31;07-31' }), 2026, FER);
+  assert.deepEqual(f987.map((x) => x.fecha), ['2026-02-02', '2026-07-31']);
+  const renta = R.calcularVencimientos(ob({ regla: 'FECHAS', parametro: '04-30' }), 2026, FER);
+  assert.equal(renta[0].fecha, '2026-04-30');
+});
+
+test('día fijo, último hábil, trimestral y única', () => {
+  assert.equal(fecha({ regla: 'DIA_FIJO', parametro: '15' }, 2026, '2026-02'), '2026-03-16'); // 15 mar = domingo
+  assert.equal(fecha({ regla: 'ULTIMO_HABIL' }, 2026, '2026-11'), '2026-12-23'); // 24–31 dic asueto
+  const tri = R.calcularVencimientos(ob({ periodicidad: 'TRIMESTRAL' }), 2026, FER);
+  assert.deepEqual(tri.map((x) => x.periodo), ['2025-12', '2026-03', '2026-06', '2026-09']);
+  const uni = R.calcularVencimientos(ob({ regla: 'UNICA', periodicidad: 'UNICA', parametro: '2026-09-15' }), 2026, FER);
+  assert.equal(uni[0].fecha, '2026-09-16');
+  assert.equal(R.calcularVencimientos(ob({}), 2026, FER).length, 12);
+});
+
+test('generar el año crea vencimientos del catálogo sin duplicar', () => {
+  const e = entornoConEquipo();
+  const r = e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026, incluirPasados: true });
+  assert.ok(r.creados > 60);
+  const otra = e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026, incluirPasados: true });
+  assert.equal(otra.creados, 0);
+  const f07 = e.datos.Vencimientos.filter((v) => v.obligacionId === 'OB-F07');
+  assert.equal(f07.length, 12);
+  assert.equal(f07.find((v) => v.periodo === '2026-01').fechaVence, '2026-02-13');
+  assert.throws(() => e.nucleo.ejecutar('generarVencimientos', 'ana@empresa.com', { anio: 2026 }), /permiso/);
+});
+
+test('sin incluirPasados no se crean vencimientos con fecha ya pasada', () => {
+  const e = entornoConEquipo('2026-11-26');
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026 });
+  assert.ok(e.datos.Vencimientos.length > 0);
+  assert.ok(e.datos.Vencimientos.every((v) => v.fechaVence >= '2026-11-26'));
+});
+
+test('roles: delegado solo ve lo suyo; consulta ve todo pero no ejecuta', () => {
+  const e = entornoConEquipo();
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026 });
+  const v = e.datos.Vencimientos.find((x) => x.obligacionId === 'OB-F14' && x.periodo === '2026-01');
+  e.nucleo.ejecutar('reasignar', 'coord@empresa.com', { id: v.id, responsable: 'ana@empresa.com', suplente: 'luis@empresa.com' });
+  const deAna = e.nucleo.ejecutar('datos', 'ana@empresa.com').vencimientos;
+  assert.deepEqual(deAna.map((x) => x.id), [v.id]);
+  assert.equal(e.nucleo.ejecutar('datos', 'luis@empresa.com').vencimientos.length, 1);
+  assert.ok(e.nucleo.ejecutar('datos', 'audit@empresa.com').vencimientos.length > 60);
+  assert.throws(() => e.nucleo.ejecutar('cambiarEstado', 'audit@empresa.com', { id: v.id, accion: 'PRESENTAR' }), /consulta/);
+  assert.throws(() => e.nucleo.ejecutar('reasignar', 'ana@empresa.com', { id: v.id, responsable: 'ana@empresa.com' }), /reasignar/);
+  // gerentes también ejecutan tareas
+  const otro = e.datos.Vencimientos.find((x) => x.obligacionId === 'OB-F07' && x.periodo === '2026-01');
+  e.nucleo.ejecutar('reasignar', 'gf@empresa.com', { id: otro.id, responsable: 'gg@empresa.com', suplente: '' });
+  const r = e.nucleo.ejecutar('cambiarEstado', 'gg@empresa.com', { id: otro.id, accion: 'PRESENTAR', fecha: '2026-02-02', comprobante: { nombre: 'a.pdf', mime: 'application/pdf', base64: 'QQ==' } });
+  assert.equal(r.vencimiento.estado, 'PRESENTADA');
+});
+
+test('segregación de funciones en el flujo de revisión', () => {
+  const U = (email, rol) => ({ email, rol, activo: true });
+  const ana = U('ana', 'DELEGADO'), c1 = U('c1', 'COORDINADOR'), c2 = U('c2', 'COORDINADOR');
+  const gf = U('gf', 'GERENTE_FINANZAS'), gf2 = U('gf2', 'GERENTE_FINANZAS'), gg = U('gg', 'GERENTE_GENERAL');
+  assert.equal(R.puedeAprobar(c1, ana), true);
+  assert.equal(R.puedeAprobar(c1, c1), false);
+  assert.equal(R.puedeAprobar(c2, c1), false);
+  assert.equal(R.puedeAprobar(gf, c1), true);
+  assert.equal(R.puedeAprobar(gf, gf), false);
+  assert.equal(R.puedeAprobar(gf2, gf), true);
+  assert.equal(R.puedeAprobar(gg, gf), true);
+  assert.equal(R.puedeAprobar(ana, ana), false);
+});
+
+test('flujo con revisión: preparar → revisar → presentar, con avisos y comprobante', () => {
+  const e = entornoConEquipo('2026-04-20');
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026 });
+  const v = e.datos.Vencimientos.find((x) => x.obligacionId === 'OB-F11');
+  e.nucleo.ejecutar('reasignar', 'coord@empresa.com', { id: v.id, responsable: 'ana@empresa.com', suplente: 'luis@empresa.com' });
+  assert.throws(() => e.nucleo.ejecutar('cambiarEstado', 'ana@empresa.com', { id: v.id, accion: 'PRESENTAR' }), /no es válida/);
+  e.correos.length = 0;
+  e.nucleo.ejecutar('cambiarEstado', 'ana@empresa.com', { id: v.id, accion: 'PREPARAR' });
+  const aviso = e.correos.find((c) => c.asunto.startsWith('Por revisar'));
+  assert.ok(aviso.para.includes('coord@empresa.com') && aviso.para.includes('gf@empresa.com'));
+  assert.throws(() => e.nucleo.ejecutar('cambiarEstado', 'ana@empresa.com', { id: v.id, accion: 'REVISAR' }), /segregación/);
+  assert.throws(() => e.nucleo.ejecutar('cambiarEstado', 'coord@empresa.com', { id: v.id, accion: 'RECHAZAR' }), /motivo/);
+  e.nucleo.ejecutar('cambiarEstado', 'coord@empresa.com', { id: v.id, accion: 'RECHAZAR', nota: 'Falta anexo' });
+  assert.equal(e.datos.Vencimientos.find((x) => x.id === v.id).estado, 'PENDIENTE');
+  e.nucleo.ejecutar('cambiarEstado', 'ana@empresa.com', { id: v.id, accion: 'PREPARAR' });
+  e.nucleo.ejecutar('cambiarEstado', 'coord@empresa.com', { id: v.id, accion: 'REVISAR' });
+  assert.throws(() => e.nucleo.ejecutar('cambiarEstado', 'luis@empresa.com', { id: v.id, accion: 'PRESENTAR', fecha: '2026-12-01' }), /futura/);
+  const r = e.nucleo.ejecutar('cambiarEstado', 'luis@empresa.com', {
+    id: v.id, accion: 'PRESENTAR', fecha: '2026-04-20', comprobante: { nombre: 'acuse.pdf', mime: 'application/pdf', base64: 'AAAA' }
+  });
+  assert.equal(r.vencimiento.estado, 'PRESENTADA');
+  assert.deepEqual(e.archivos[0].ruta, ['2026', 'DGII', '2026-04']);
+  assert.match(r.vencimiento.comprobanteUrl, /acuse\.pdf$/);
+  e.nucleo.ejecutar('cambiarEstado', 'luis@empresa.com', { id: v.id, accion: 'PAGAR' });
+  assert.equal(e.datos.Vencimientos.find((x) => x.id === v.id).estado, 'PAGADA');
+});
+
+test('tarea diaria: avisos 5/2/1/0 y escalamiento por niveles, sin repetir', () => {
+  const e = entornoConEquipo('2026-02-06');
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026 });
+  e.datos.Vencimientos = e.datos.Vencimientos.filter((x) => x.obligacionId === 'OB-F07' && x.periodo === '2026-01'); // vence 13 feb
+  const id = e.datos.Vencimientos[0].id;
+  e.nucleo.ejecutar('reasignar', 'coord@empresa.com', { id, responsable: 'ana@empresa.com', suplente: 'luis@empresa.com' });
+  const correr = (hoy) => { e.hoy = hoy; e.correos.length = 0; e.nucleo.tareaDiaria(); return e.correos.map((c) => ({ asunto: c.asunto, para: c.para.join(',') })); };
+  assert.equal(correr('2026-02-06').length, 0); // faltan 7 días
+  let c = correr('2026-02-08'); // faltan 5
+  assert.equal(c.length, 1); assert.match(c[0].asunto, /vence en 5 días/); assert.equal(c[0].para, 'ana@empresa.com,luis@empresa.com');
+  c = correr('2026-02-09'); // lunes: solo el resumen semanal (sin aviso repetido)
+  assert.ok(c.length > 0 && c.every((x) => /^Resumen semanal/.test(x.asunto)));
+  assert.ok(c.some((x) => x.para === 'ana@empresa.com') && c.some((x) => x.para === 'gg@empresa.com'));
+  c = correr('2026-02-12'); // mañana: aviso + escalamiento a coordinación
+  assert.equal(c.length, 2);
+  assert.ok(c.some((x) => /vence mañana/.test(x.asunto)));
+  assert.ok(c.some((x) => /Escalamiento/.test(x.asunto) && x.para === 'coord@empresa.com,coord2@empresa.com'));
+  c = correr('2026-02-13');
+  assert.ok(c.some((x) => /vence HOY/.test(x.asunto)));
+  assert.ok(c.some((x) => /Escalamiento/.test(x.asunto) && x.para === 'gf@empresa.com'));
+  c = correr('2026-02-14');
+  assert.ok(c.some((x) => /Vencida/.test(x.asunto)));
+  assert.ok(c.some((x) => /Escalamiento/.test(x.asunto) && x.para === 'gg@empresa.com'));
+  assert.equal(correr('2026-02-15').length, 0);
+});
+
+test('delegación temporal: quien cubre recibe avisos y puede ejecutar', () => {
+  const e = entornoConEquipo('2026-02-10');
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026 });
+  e.datos.Vencimientos = e.datos.Vencimientos.filter((x) => x.obligacionId === 'OB-F07' && x.periodo === '2026-01');
+  const id = e.datos.Vencimientos[0].id;
+  e.nucleo.ejecutar('reasignar', 'coord@empresa.com', { id, responsable: 'ana@empresa.com', suplente: '' });
+  assert.throws(() => e.nucleo.ejecutar('cambiarEstado', 'luis@empresa.com', { id, accion: 'PREPARAR' }), /no está asignada/);
+  assert.throws(() => e.nucleo.ejecutar('crearDelegacion', 'luis@empresa.com', { de: 'ana@empresa.com', a: 'luis@empresa.com', desde: '2026-02-09', hasta: '2026-02-20' }), /propias/);
+  e.nucleo.ejecutar('crearDelegacion', 'ana@empresa.com', { a: 'luis@empresa.com', desde: '2026-02-09', hasta: '2026-02-20', motivo: 'Vacaciones' });
+  assert.equal(e.nucleo.ejecutar('datos', 'luis@empresa.com').vencimientos.length, 1);
+  e.correos.length = 0;
+  e.nucleo.tareaDiaria();
+  assert.equal(e.correos[0].para.join(','), 'ana@empresa.com,luis@empresa.com');
+  e.nucleo.ejecutar('cambiarEstado', 'luis@empresa.com', { id, accion: 'PRESENTAR', comprobante: { nombre: 'a.pdf', mime: 'application/pdf', base64: 'QQ==' } });
+  e.hoy = '2026-02-21';
+  assert.equal(e.nucleo.ejecutar('datos', 'luis@empresa.com').vencimientos.length, 0); // terminó la delegación
+});
+
+test('carga masiva: vista previa con errores y luego importación', () => {
+  const e = entornoConEquipo('2026-01-05');
+  const csv = [
+    'nombre;formulario;institucion;periodicidad;regla;parametro;responsable_email;suplente_email;requiere_revision;implica_pago;notas',
+    'Informe mensual BCR;BCR-01;BCR;Mensual;HABILES;5;ana@empresa.com;luis@empresa.com;NO;NO;',
+    'Licencia municipal;;Alcaldía de San Salvador;ANUAL;FECHAS;02-28;luis@empresa.com;;SI;SI;"Con nota, y coma"',
+    'Mala;X;DGII;MENSUAL;HABILES;40;nadie@empresa.com;;NO;NO;',
+    'Evento único;;CNR;;UNICA;2026-06-30;ana@empresa.com;ana@empresa.com;NO;NO;'
+  ].join('\n');
+  const filas = R.leerCSV(csv);
+  assert.equal(filas.length, 4);
+  assert.equal(filas[1].notas, 'Con nota, y coma');
+  const prev = e.nucleo.ejecutar('importar', 'coord@empresa.com', { filas, simular: true });
+  assert.equal(prev.validas, 2);
+  assert.match(prev.filas[2].errores.join(' '), /1 a 23/);
+  assert.match(prev.filas[2].errores.join(' '), /no es un usuario activo/);
+  assert.match(prev.filas[3].errores.join(' '), /otra persona/);
+  assert.equal(e.datos.Obligaciones.filter((o) => o.formulario === 'BCR-01').length, 0);
+  assert.throws(() => e.nucleo.ejecutar('importar', 'ana@empresa.com', { filas }), /permiso/);
+  const r = e.nucleo.ejecutar('importar', 'coord@empresa.com', { filas, anio: 2026 });
+  assert.equal(r.importadas, 2);
+  assert.ok(e.datos.Instituciones.some((i) => i.nombre === 'Alcaldía de San Salvador'));
+  assert.equal(e.datos.Vencimientos.filter((v) => v.responsable === 'ana@empresa.com').length, 12);
+  // reimportar actualiza, no duplica
+  e.nucleo.ejecutar('importar', 'coord@empresa.com', { filas, anio: 2026 });
+  assert.equal(e.datos.Obligaciones.filter((o) => o.formulario === 'BCR-01').length, 1);
+});
+
+test('calendario: invitación a responsable y suplente; anular la elimina', () => {
+  const e = entornoConEquipo('2026-02-01');
+  e.nucleo.ejecutar('guardarConfig', 'gf@empresa.com', { valores: { CALENDARIO_MODO: 'invitacion' } });
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026 });
+  const v = e.datos.Vencimientos.find((x) => x.obligacionId === 'OB-F07' && x.periodo === '2026-01');
+  e.nucleo.ejecutar('reasignar', 'coord@empresa.com', { id: v.id, responsable: 'ana@empresa.com', suplente: 'luis@empresa.com' });
+  const ev = e.eventos[e.datos.Vencimientos.find((x) => x.id === v.id).eventoId];
+  assert.deepEqual(ev.invitados, ['ana@empresa.com', 'luis@empresa.com']);
+  assert.equal(ev.fecha, '2026-02-13');
+  assert.match(ev.titulo, /^Vence: F-07/);
+  const lejano = e.datos.Vencimientos.find((x) => x.obligacionId === 'OB-F07' && x.periodo === '2026-10');
+  assert.equal(lejano.eventoId || '', ''); // fuera de la ventana de 60 días
+  e.nucleo.ejecutar('cambiarEstado', 'coord@empresa.com', { id: v.id, accion: 'ANULAR' });
+  assert.equal(Object.values(e.eventos).filter((x) => x.fecha === '2026-02-13' && /F-07/.test(x.titulo)).length, 0);
+});
+
+test('feriado nuevo recalcula fechas abiertas', () => {
+  const e = entornoConEquipo('2026-01-05');
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026 });
+  const id = e.datos.Vencimientos.find((x) => x.obligacionId === 'OB-F07' && x.periodo === '2026-01').id;
+  const r = e.nucleo.ejecutar('guardarFeriado', 'gf@empresa.com', { fecha: '2026-02-10', motivo: 'Asueto especial' });
+  assert.ok(r.recalculados > 0);
+  assert.equal(e.datos.Vencimientos.find((x) => x.id === id).fechaVence, '2026-02-16');
+  assert.throws(() => e.nucleo.ejecutar('guardarFeriado', 'ana@empresa.com', { fecha: '2026-02-11' }), /permiso/);
+  assert.ok(e.nucleo.ejecutar('guardarFeriado', 'coord@empresa.com', { fecha: '2026-02-12' })); // la coordinadora configura
+});
+
+test('usuarios: GF, coordinadora o admin gestionan; nadie se quita su propio acceso', () => {
+  const e = entornoConEquipo();
+  assert.throws(() => e.nucleo.ejecutar('guardarUsuario', 'ana@empresa.com', { email: 'x@empresa.com', rol: 'DELEGADO' }), /permiso/);
+  assert.throws(() => e.nucleo.ejecutar('guardarUsuario', 'gg@empresa.com', { email: 'x@empresa.com', rol: 'DELEGADO' }), /permiso/);
+  e.nucleo.ejecutar('guardarUsuario', 'coord@empresa.com', { email: 'x@empresa.com', nombre: 'Nuevo', rol: 'DELEGADO' });
+  assert.throws(() => e.nucleo.ejecutar('guardarUsuario', 'gf@empresa.com', { email: 'gf@empresa.com', rol: 'DELEGADO', adminSistema: false }), /propio acceso/);
+  e.nucleo.ejecutar('guardarUsuario', 'gf@empresa.com', { email: 'ana@empresa.com', rol: 'DELEGADO', activo: false });
+  assert.throws(() => e.nucleo.ejecutar('datos', 'ana@empresa.com'), /inactivo/);
+  e.nucleo.ejecutar('guardarUsuario', 'gf@empresa.com', { email: 'ti@empresa.com', nombre: 'TI', rol: 'CONSULTA', adminSistema: true });
+  e.nucleo.ejecutar('guardarUsuario', 'ti@empresa.com', { email: 'nuevo@empresa.com', rol: 'DELEGADO' });
+  assert.ok(e.datos.Usuarios.some((u) => u.email === 'nuevo@empresa.com'));
+  assert.ok(e.datos.Bitacora.some((b) => b.accion === 'Crear usuario' && b.usuario === 'ti@empresa.com'));
+});
+
+test('indicadores de cumplimiento', () => {
+  const hoy = '2026-03-01';
+  const v = (fechaVence, estado, presentadoEn) => ({ fechaVence, estado, presentadoEn });
+  const t = R.indicadores([
+    v('2026-02-13', 'PRESENTADA', '2026-02-10'),
+    v('2026-02-13', 'PAGADA', '2026-02-15'),
+    v('2026-02-20', 'PENDIENTE'),
+    v('2026-03-16', 'PENDIENTE'), // aún no vence: no cuenta
+    v('2026-02-01', 'ANULADA')
+  ], hoy);
+  assert.deepEqual([t.total, t.aTiempo, t.tarde, t.vencidas, t.pctATiempo, t.anticipacionPromedio], [3, 1, 1, 1, 33.3, 3]);
+});
+
+test('escalamiento atrasado: un solo correo a todos los niveles pendientes', () => {
+  const e = entornoConEquipo('2026-03-01');
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026, incluirPasados: true });
+  e.datos.Vencimientos = e.datos.Vencimientos.filter((x) => x.obligacionId === 'OB-F07' && x.periodo === '2026-01');
+  e.correos.length = 0;
+  e.nucleo.tareaDiaria();
+  const esc = e.correos.filter((c) => /Escalamiento/.test(c.asunto));
+  assert.equal(esc.length, 1);
+  assert.deepEqual(esc[0].para.sort(), ['coord2@empresa.com', 'coord@empresa.com', 'gf@empresa.com', 'gg@empresa.com']);
+});
+
+
+test('permisos editables: se guardan, se aplican y protegen al administrador', () => {
+  const e = entornoConEquipo();
+  const mapa = JSON.parse(JSON.stringify(R.PERMISOS_BASE));
+  mapa.EJECUTAR = mapa.EJECUTAR.concat(['GERENTE_ADMINISTRATIVO']);
+  mapa.GESTIONAR_USUARIOS = ['GERENTE_FINANZAS']; // sin ADMIN: se agrega solo
+  e.nucleo.ejecutar('guardarPermisos', 'coord@empresa.com', { mapa: { ...mapa, GESTIONAR_USUARIOS: ['GERENTE_FINANZAS', 'COORDINADOR'] } });
+  assert.ok(e.nucleo.ejecutar('sesion', 'ga@empresa.com').permisos.EJECUTAR);
+  assert.throws(() => e.nucleo.ejecutar('guardarPermisos', 'coord@empresa.com', { mapa }), /quitaría/);
+  const d = e.nucleo.ejecutar('datos', 'gf@empresa.com');
+  assert.ok(d.permisosRoles.GESTIONAR_USUARIOS.includes('ADMIN'));
+  assert.ok(!d.config.some((c) => c.clave === 'PERMISOS'));
+  e.nucleo.ejecutar('guardarPermisos', 'gf@empresa.com', { restablecer: true });
+  assert.equal(e.nucleo.ejecutar('sesion', 'ga@empresa.com').permisos.EJECUTAR, false);
+  R.establecerPermisos(null);
+});
+
+test('comprobante obligatorio según institución, con excepción por obligación', () => {
+  const e = entornoConEquipo('2026-02-06');
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026 });
+  const f07 = e.datos.Vencimientos.find((x) => x.obligacionId === 'OB-F07' && x.periodo === '2026-01'); // DGII exige
+  assert.throws(() => e.nucleo.ejecutar('cambiarEstado', 'gf@empresa.com', { id: f07.id, accion: 'PRESENTAR' }), /exige comprobante \(DGII\)/);
+  const mun = e.datos.Vencimientos.find((x) => x.obligacionId === 'OB-MUN'); // alcaldía no exige
+  e.nucleo.ejecutar('cambiarEstado', 'gf@empresa.com', { id: mun.id, accion: 'PRESENTAR' });
+  // la coordinadora excluye una obligación de DGII
+  const ob = e.datos.Obligaciones.find((o) => o.id === 'OB-F07');
+  e.nucleo.ejecutar('guardarObligacion', 'coord@empresa.com', { ...ob, comprobante: 'NO' });
+  e.nucleo.ejecutar('cambiarEstado', 'gf@empresa.com', { id: f07.id, accion: 'PRESENTAR' });
+  // y la institución se puede cambiar
+  e.nucleo.ejecutar('guardarInstitucion', 'coord@empresa.com', { id: 'ALC', nombre: 'Alcaldía municipal', sigla: 'Alcaldía', comprobanteObligatorio: true });
+  const mun2 = e.datos.Vencimientos.find((x) => x.obligacionId === 'OB-MUN' && x.estado === 'PENDIENTE');
+  assert.throws(() => e.nucleo.ejecutar('cambiarEstado', 'gf@empresa.com', { id: mun2.id, accion: 'PRESENTAR' }), /exige comprobante/);
+  assert.equal(e.nucleo.ejecutar('datos', 'gf@empresa.com').vencimientos.find((x) => x.id === mun2.id).requiereComprobante, true);
+});
+
+test('descarga de comprobantes: auditor, coordinación y gerencias sí; otros delegados no', () => {
+  const e = entornoConEquipo('2026-02-06');
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026 });
+  const v = e.datos.Vencimientos.find((x) => x.obligacionId === 'OB-F07' && x.periodo === '2026-01');
+  e.nucleo.ejecutar('reasignar', 'coord@empresa.com', { id: v.id, responsable: 'ana@empresa.com', suplente: '' });
+  e.nucleo.ejecutar('cambiarEstado', 'ana@empresa.com', { id: v.id, accion: 'PRESENTAR', comprobante: { nombre: 'acuse.pdf', mime: 'application/pdf', base64: 'QUJD' } });
+  for (const quien of ['audit@empresa.com', 'coord@empresa.com', 'gg@empresa.com', 'ga@empresa.com', 'gf@empresa.com', 'ana@empresa.com']) {
+    assert.equal(e.nucleo.ejecutar('descargarComprobante', quien, { id: v.id }).base64, 'QUJD', quien);
+  }
+  // Luis no ve la tarea (no es suya)
+  assert.throws(() => e.nucleo.ejecutar('descargarComprobante', 'luis@empresa.com', { id: v.id }), /permiso/);
+  // datos oculta la URL a quien no puede descargar
+  e.nucleo.ejecutar('reasignar', 'coord@empresa.com', { id: v.id, responsable: 'ana@empresa.com', suplente: 'luis@empresa.com' });
+  const deLuis = e.nucleo.ejecutar('datos', 'luis@empresa.com').vencimientos.find((x) => x.id === v.id);
+  assert.ok(deLuis.comprobanteUrl); // como suplente sí la ve
+  const z = e.nucleo.ejecutar('descargarComprobantes', 'audit@empresa.com', { ids: [v.id] });
+  assert.equal(z.cantidad, 1);
+  assert.match(Buffer.from(z.base64, 'base64').toString(), /DGII\//);
+  assert.throws(() => e.nucleo.ejecutar('descargarComprobantes', 'ana@empresa.com', { ids: [v.id] }), /permiso/);
+  assert.ok(e.datos.Bitacora.some((b) => b.accion === 'Descargar comprobantes (ZIP)'));
+});
+
+test('lenguaje claro: descripciones y fechas día/mes', () => {
+  assert.equal(R.describirRegla({ regla: 'HABILES', parametro: '10' }), '10.º día hábil del mes siguiente');
+  assert.equal(R.describirRegla({ regla: 'FECHAS', parametro: '30/04' }), 'Cada año el 30 de abril');
+  assert.deepEqual(R.fechasFijas('31/01; 31/07'), ['01-31', '07-31']);
+  assert.equal(R.fechasFijasTexto('01-31;07-31'), '31/01; 31/07');
+  assert.match(R.ejemploRegla({ regla: 'HABILES', parametro: '10', periodicidad: 'MENSUAL' }, FER, '2026-02-01'), /Enero 2026 vence el viernes 13 de febrero de 2026/);
+  const r = R.validarFila({ nombre: 'Algo', institucion: 'DGII', periodicidad: 'Una sola vez', regla: 'UNICA', parametro: '30/06/2027', responsable_email: 'a@x.com', exigir_comprobante: 'SI' }, { usuarios: [{ email: 'a@x.com', activo: true }], instituciones: [{ id: 'DGII', sigla: 'DGII', nombre: 'Hacienda' }] });
+  assert.deepEqual(r.errores, []);
+  assert.equal(r.obligacion.parametro, '2027-06-30');
+  assert.equal(r.obligacion.comprobante, 'SI');
+});
+
+
+test('calendario compartido: sin invitaciones y compartido con los usuarios activos', () => {
+  const e = entornoConEquipo('2026-02-01');
+  assert.equal(e.nucleo.config().CALENDARIO_MODO, 'COMPARTIDO'); // valor por omisión
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026 });
+  const v = e.datos.Vencimientos.find((x) => x.obligacionId === 'OB-F07' && x.periodo === '2026-01');
+  e.nucleo.ejecutar('reasignar', 'coord@empresa.com', { id: v.id, responsable: 'ana@empresa.com', suplente: 'luis@empresa.com' });
+  const ev = e.eventos[e.datos.Vencimientos.find((x) => x.id === v.id).eventoId];
+  assert.deepEqual(ev.invitados, []);
+  e.nucleo.tareaDiaria();
+  assert.ok(e.compartidoCon.includes('ana@empresa.com') && e.compartidoCon.includes('gg@empresa.com'));
+  e.nucleo.ejecutar('guardarUsuario', 'gf@empresa.com', { email: 'ana@empresa.com', rol: 'DELEGADO', activo: false });
+  e.nucleo.tareaDiaria();
+  assert.ok(!e.compartidoCon.includes('ana@empresa.com'));
+  assert.throws(() => e.nucleo.ejecutar('guardarConfig', 'gf@empresa.com', { valores: { CALENDARIO_MODO: 'otro' } }), /INVITACION o COMPARTIDO/);
+});

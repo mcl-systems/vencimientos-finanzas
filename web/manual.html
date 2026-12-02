@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de uso · Vencimientos fiscales</title>
+<meta name="description" content="Manual de uso de la app de vencimientos fiscales del área financiera">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b3b33'/%3E%3Cpath d='M9 11h14M9 16h14M9 21h8' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--marca:#0b3b33;--accion:#0e8f6f;--suave:#e5f4ef;--tinta:#14221f;--tinta2:#4b5d59;--linea:#e2e8e6;--fondo:#f3f6f5}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:84px}
+body{margin:0;font:16px/1.6 "Inter","Segoe UI",system-ui,sans-serif;color:var(--tinta);background:var(--fondo);-webkit-font-smoothing:antialiased}
+a{color:var(--accion)}
+.cab{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;padding:12px max(4vw,16px);background:var(--marca);color:#fff}
+.cab .logo{display:flex;align-items:center;gap:10px;font-weight:700}
+.cab .logo span{width:34px;height:34px;border-radius:10px;background:linear-gradient(140deg,#14a07f,#0b5e4e);display:grid;place-items:center}
+.cab small{display:block;font-weight:500;color:#9cc7bb;font-size:12px}
+.cab .acc{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.cab a,.cab button{all:unset;cursor:pointer;padding:8px 14px;border-radius:9px;font-weight:600;font-size:14px;background:rgba(255,255,255,.1);color:#fff}
+.cab a.prim{background:#3fd1a8;color:#06302a}
+.cab a:hover,.cab button:hover{background:rgba(255,255,255,.2)}.cab a.prim:hover{background:#5fe0bb}
+.cab :focus-visible{outline:3px solid #7fd8bf}
+.marco{display:grid;grid-template-columns:260px minmax(0,1fr);gap:32px;max-width:1240px;margin:0 auto;padding:28px max(4vw,16px) 64px}
+nav.indice{position:sticky;top:84px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;font-size:14px}
+nav.indice b{display:block;font-size:12px;color:var(--tinta2);margin:0 0 8px 10px}
+nav.indice a{display:block;padding:7px 10px;border-radius:8px;color:var(--tinta2);text-decoration:none;border-left:3px solid transparent}
+nav.indice a:hover{background:#fff;color:var(--tinta)}
+nav.indice a.activo{background:#fff;color:var(--marca);font-weight:600;border-left-color:var(--accion)}
+main{background:#fff;border:1px solid var(--linea);border-radius:18px;padding:clamp(20px,4vw,48px);box-shadow:0 2px 10px rgba(16,34,30,.05)}
+h1{font-size:clamp(30px,4vw,42px);line-height:1.08;letter-spacing:-.02em;margin:0 0 8px}
+h1+p{font-size:18px;color:var(--tinta2);margin-top:0}
+h2{font-size:24px;letter-spacing:-.01em;margin:48px 0 10px;padding-top:24px;border-top:1px solid var(--linea)}
+h3{font-size:18px;margin:28px 0 8px}
+p,li{max-width:76ch}
+li{margin-bottom:6px}
+table{width:100%;border-collapse:collapse;margin:14px 0 18px;font-size:14.5px}
+th{text-align:left;font-size:12.5px;color:var(--tinta2);font-weight:600;background:#fafcfb;border-bottom:1px solid var(--linea);padding:9px 12px}
+td{border-bottom:1px solid #edf1f0;padding:10px 12px;vertical-align:top}
+td:first-child{font-weight:600}
+code{background:#eef2f1;border-radius:5px;padding:1px 6px;font-size:13.5px}
+.tabla{overflow-x:auto}
+figure.diagrama{margin:18px 0;padding:16px;border:1px solid var(--linea);border-radius:14px;background:#fbfdfc}
+figure.diagrama svg{width:100%;height:auto;display:block}
+.pie{color:var(--tinta2);font-size:13px;margin-top:40px}
+@media(max-width:900px){.marco{grid-template-columns:1fr}nav.indice{position:static;max-height:none;display:flex;flex-wrap:wrap;gap:6px}nav.indice b{width:100%}nav.indice a{border:1px solid var(--linea);background:#fff;border-radius:99px;padding:6px 12px}}
+@media(max-width:600px){.cab .acc a:not(.prim){display:none}table{font-size:13px}td,th{padding:8px}}
+@media print{.cab,nav.indice{display:none}.marco{display:block;padding:0}main{border:0;box-shadow:none;padding:0}h2{break-before:auto;break-after:avoid}table,figure{break-inside:avoid}a{color:inherit;text-decoration:none}}
+</style>
+</head>
+<body>
+<header class="cab"><div class="logo"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></span><div>Manual de uso<small>Vencimientos fiscales · Área financiera</small></div></div>
+<div class="acc"><button type="button" onclick="window.print()">Imprimir o guardar PDF</button><a class="prim" href="./">Abrir la app</a></div></header>
+<div class="marco">
+<nav class="indice" aria-label="Contenido"><b>Contenido</b><a href="#para-que-sirve-y-como-entrar">Para qué sirve y cómo entrar</a><a href="#conceptos-clave">Conceptos clave</a><a href="#roles-y-que-puede-hacer-cada-uno">Roles y qué puede hacer cada uno</a><a href="#estados-de-una-tarea">Estados de una tarea</a><a href="#como-se-calculan-las-fechas">Cómo se calculan las fechas</a><a href="#avisos-calendario-escalamiento-y-comprobantes">Avisos, calendario, escalamiento y comprobantes</a><a href="#paso-a-paso-por-rol">Paso a paso por rol</a><a href="#glosario-de-campos">Glosario de campos</a><a href="#preguntas-frecuentes">Preguntas frecuentes</a></nav>
+<main><h1>Manual de uso</h1>
+<p>Guía para el área financiera: qué hace la app, qué significa cada campo y cómo hacer las tareas del día a día.</p>
+<h2 id="para-que-sirve-y-como-entrar">Para qué sirve y cómo entrar</h2>
+<p>La app avisa con anticipación cada declaración o informe que el área debe presentar ante Hacienda y otras instituciones, y guarda quién lo presentó, cuándo y con qué constancia.</p>
+<ul>
+<li><strong>Quién entra:</strong> solo las personas dadas de alta en <em>Equipo y roles</em>.</li>
+<li><strong>Cómo entrar:</strong> abre la dirección de la app, escribe tu correo de trabajo y pulsa <em>Enviarme un código</em>. Te llega un código de 6 dígitos que vence en 10 minutos. Si la empresa lo activó, también puedes entrar con <em>Iniciar sesión con Google</em>.</li>
+<li><strong>Cuánto dura la sesión:</strong> 12 horas. Después vuelve a pedir el código.</li>
+<li><strong>Ayuda dentro de la app:</strong> el menú <em>Ayuda y manual</em> resume este manual y muestra lo que tu rol puede hacer.</li>
+<li><strong>Buscar rápido:</strong> pulsa Ctrl + K (Cmd + K en Mac) y escribe el formulario, la obligación o el nombre de una persona.</li>
+</ul>
+<h2 id="conceptos-clave">Conceptos clave</h2>
+<p>Todo parte de una <strong>obligación</strong>; la app crea sola cada <strong>vencimiento</strong> con su fecha.</p>
+<div class="tabla"><table>
+<thead>
+<tr>
+<th>Concepto</th>
+<th>Qué es</th>
+<th>Ejemplo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Obligación</td>
+<td>Algo que la empresa presenta de forma periódica ante una institución.</td>
+<td>Declaración y pago de IVA (F-07)</td>
+</tr>
+<tr>
+<td>Vencimiento o tarea</td>
+<td>Cada fecha concreta de una obligación. Es lo que se marca como presentado.</td>
+<td>IVA de enero 2026, vence el 13 de febrero de 2026</td>
+</tr>
+<tr>
+<td>Periodo</td>
+<td>El mes, trimestre o año que se declara.</td>
+<td>Enero 2026</td>
+</tr>
+<tr>
+<td>Institución</td>
+<td>Ante quién se presenta. Define si se exige comprobante.</td>
+<td>Ministerio de Hacienda (DGII)</td>
+</tr>
+<tr>
+<td>Responsable</td>
+<td>Quien hace la tarea. Recibe avisos e invitación de calendario.</td>
+<td>La coordinadora</td>
+</tr>
+<tr>
+<td>Suplente</td>
+<td>Quien la cubre si el responsable no está. También recibe avisos.</td>
+<td>El sustituto</td>
+</tr>
+<tr>
+<td>Delegación temporal</td>
+<td>Rango de fechas en que alguien cubre todas las tareas de otra persona.</td>
+<td>Vacaciones del 21 de diciembre al 4 de enero</td>
+</tr>
+<tr>
+<td>Día hábil</td>
+<td>Lunes a viernes, sin los asuetos cargados en Configuración.</td>
+<td>El 2 de noviembre no cuenta</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="roles-y-que-puede-hacer-cada-uno">Roles y qué puede hacer cada uno</h2>
+<p>Hoy la coordinadora administra y ejecuta casi todo, con un sustituto; los roles ya están listos para cuando el área crezca.</p>
+<div class="tabla"><table>
+<thead>
+<tr>
+<th>Rol</th>
+<th>Para quién</th>
+<th>Qué hace</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Coordinador(a)</td>
+<td>Quien lleva el día a día</td>
+<td>Configura obligaciones, instituciones, parámetros y feriados; da de alta usuarios; asigna, ejecuta y aprueba.</td>
+</tr>
+<tr>
+<td>Delegado / Sustituto</td>
+<td>Quien ejecuta o cubre</td>
+<td>Hace las tareas que le asignan o que cubre como suplente. Sube comprobantes.</td>
+</tr>
+<tr>
+<td>Gerente de Finanzas</td>
+<td>Jefatura del área</td>
+<td>Ve todo el tablero y aprueba. Puede hacer lo mismo que la coordinadora si lo necesita.</td>
+</tr>
+<tr>
+<td>Gerente General</td>
+<td>Dirección</td>
+<td>Ve el tablero ejecutivo, recibe el último escalamiento y descarga comprobantes. Puede ejecutar o aprobar tareas.</td>
+</tr>
+<tr>
+<td>Gerente Administrativo</td>
+<td>Dirección administrativa</td>
+<td>Consulta avances e indicadores y descarga comprobantes. No ejecuta tareas.</td>
+</tr>
+<tr>
+<td>Auditor / Consulta</td>
+<td>Auditoría interna o externa</td>
+<td>Solo lectura: ve vencimientos, indicadores y bitácora, y descarga comprobantes.</td>
+</tr>
+<tr>
+<td>Administrador del sistema</td>
+<td>Marca adicional (por ejemplo, TI)</td>
+<td>Siempre puede gestionar usuarios y configuración, para que nadie quede sin acceso.</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Permisos editables:</strong> en <em>Equipo y roles → Permisos por rol</em>, la coordinadora o el Gerente de Finanzas marcan qué puede hacer cada rol y pulsan <em>Guardar permisos</em>. <em>Restablecer</em> vuelve a los valores de esta tabla.</li>
+<li><strong>Segregación de funciones:</strong> nadie aprueba su propio trabajo. La coordinadora aprueba lo de delegados; lo que prepara un gerente lo aprueba otro de igual o mayor nivel.</li>
+<li><strong>Usuarios inactivos:</strong> se desactivan en lugar de borrarse, para conservar su historial.</li>
+</ul>
+<h2 id="estados-de-una-tarea">Estados de una tarea</h2>
+<p>Una tarea nace Pendiente y se cierra al marcarla Presentada; Revisada y Pagada solo aparecen si la obligación lo pide.</p>
+<figure class="diagrama" aria-label="Estados de una tarea">
+<svg viewBox="0 0 760 330" role="img" aria-label="Una tarea se cierra al marcarla presentada" font-family="inherit" font-size="13">
+<defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#85948f"/></marker></defs>
+<text x="24" y="30" font-size="15" font-weight="700" fill="#14221f">Una tarea se cierra al marcarla presentada</text>
+<text x="24" y="50" font-size="11.5" fill="#4b5d59">Los pasos con borde punteado solo aparecen si la obligación los pide</text>
+<g fill="none" stroke="#85948f" stroke-width="1.25">
+<path d="M144 128H172" marker-end="url(#fl)"/><path d="M292 128H320" marker-end="url(#fl)"/><path d="M440 128H468" marker-end="url(#fl)"/><path d="M588 128H616" marker-end="url(#fl)"/>
+<path d="M232 104V80H528V104" marker-end="url(#fl)"/><path d="M424 152V196H84V152" marker-end="url(#fl)"/><path d="M232 152V196"/></g>
+<g font-weight="600" fill="#14221f" text-anchor="middle">
+<rect x="24" y="104" width="120" height="48" rx="8" fill="#eef2f1" stroke="#85948f"/><text x="84" y="132">Pendiente</text>
+<rect x="172" y="104" width="120" height="48" rx="8" fill="#e9f0ff" stroke="#2563eb"/><text x="232" y="132">Preparada</text>
+<rect x="320" y="104" width="120" height="48" rx="8" fill="#f1ebff" stroke="#6d28d9" stroke-dasharray="5 4"/><text x="380" y="132">Revisada</text>
+<rect x="468" y="104" width="120" height="48" rx="8" fill="#e3f5ee" stroke="#0e8f6f" stroke-width="2"/><text x="528" y="132">Presentada</text>
+<rect x="616" y="104" width="120" height="48" rx="8" fill="#e3f5ee" stroke="#0e8f6f" stroke-dasharray="5 4"/><text x="676" y="132">Pagada</text></g>
+<g font-size="11.5" fill="#4b5d59">
+<text x="380" y="72" text-anchor="middle">sin revisión: se presenta directo</text>
+<text x="414" y="170" text-anchor="end">otra persona aprueba</text>
+<text x="528" y="170" text-anchor="middle">con comprobante</text>
+<text x="676" y="170" text-anchor="middle">si implica pago</text>
+<text x="306" y="214" text-anchor="middle">Devolver con motivo (avisa a quien la preparó)</text></g>
+<rect x="24" y="246" width="340" height="60" rx="8" fill="#fdeceb" stroke="#d9443a"/>
+<text x="40" y="270" font-weight="600" fill="#14221f">Vencida</text><text x="40" y="290" font-size="11.5" fill="#4b5d59">Pasó la fecha sin presentarse. Se calcula sola.</text>
+<rect x="396" y="246" width="340" height="60" rx="8" fill="#f4f4f4" stroke="#85948f"/>
+<text x="412" y="270" font-weight="600" fill="#14221f">Anulada</text><text x="412" y="290" font-size="11.5" fill="#4b5d59">No aplica este periodo. No cuenta en indicadores.</text>
+</svg></figure>
+
+<p>Quien puede anular o reabrir una tarea es quien tiene el permiso de asignar (por omisión, gerencias y coordinación).</p>
+<h2 id="como-se-calculan-las-fechas">Cómo se calculan las fechas</h2>
+<p>Cada obligación tiene una forma de vencimiento; si la fecha cae en sábado, domingo o asueto, se corre al siguiente día hábil, igual que en Hacienda.</p>
+<div class="tabla"><table>
+<thead>
+<tr>
+<th>Forma de vencimiento</th>
+<th>Dato que pide</th>
+<th>Se usa para</th>
+<th>Ejemplo con el calendario 2026</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>El día hábil número N del mes siguiente</td>
+<td>Día hábil número (ej. 10)</td>
+<td>IVA (F-07), pago a cuenta (F-14), planilla ISSS/AFP</td>
+<td>El IVA de enero 2026 vence el viernes 13 de febrero de 2026. El de marzo vence el lunes 20 de abril, porque del 1 al 6 de abril fue asueto.</td>
+</tr>
+<tr>
+<td>Un día fijo del mes siguiente</td>
+<td>Día del mes, 1 a 31</td>
+<td>Algunos impuestos municipales</td>
+<td>Día 15: el periodo de febrero 2026 vence el lunes 16 de marzo, porque el 15 fue domingo.</td>
+</tr>
+<tr>
+<td>El último día hábil del mes siguiente</td>
+<td>Nada</td>
+<td>Informes de fin de mes</td>
+<td>El periodo de noviembre 2026 vence el miércoles 23 de diciembre, porque del 24 al 31 es asueto.</td>
+</tr>
+<tr>
+<td>En fechas fijas del año</td>
+<td>Día/mes, varias separadas por punto y coma (ej. 30/04 o 31/01; 31/07)</td>
+<td>Renta anual (F-11), informes anuales o semestrales</td>
+<td>31/01: el F-910 de 2026 venció el lunes 2 de febrero, porque el 31 de enero fue sábado.</td>
+</tr>
+<tr>
+<td>Una sola vez, en una fecha</td>
+<td>La fecha</td>
+<td>Requerimientos o trámites puntuales</td>
+<td>Responder un requerimiento de la DGII el 15/12/2026.</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Periodicidad (¿cada cuánto se presenta?):</strong> mensual, bimestral, trimestral, semestral o anual. Solo aplica a las tres primeras formas; las fechas fijas y la fecha única no la necesitan.</li>
+<li><strong>Comprobar antes de guardar:</strong> al crear o editar una obligación, la app escribe la regla en una frase, muestra la próxima fecha y deja ver las 6 siguientes.</li>
+<li><strong>Asuetos:</strong> viven en <em>Configuración → Feriados y asuetos</em>. Al agregar o quitar uno, se recalculan las fechas abiertas de ese año. Los de 2027 están cargados como provisionales hasta que Hacienda publique su calendario.</li>
+</ul>
+<h2 id="avisos-calendario-escalamiento-y-comprobantes">Avisos, calendario, escalamiento y comprobantes</h2>
+<p>La app avisa sola antes de cada fecha y, si nadie presenta, sube el aviso a la jefatura.</p>
+<div class="tabla"><table>
+<thead>
+<tr>
+<th>Cuándo</th>
+<th>Quién recibe</th>
+<th>Cómo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Al asignar o reasignar</td>
+<td>Responsable y suplente</td>
+<td>Correo</td>
+</tr>
+<tr>
+<td>5, 2 y 1 día antes, y el mismo día</td>
+<td>Responsable, suplente y quien los cubra</td>
+<td>Correo</td>
+</tr>
+<tr>
+<td>Siempre</td>
+<td>Todo el equipo</td>
+<td>La fecha aparece en el calendario compartido “Vencimientos fiscales”</td>
+</tr>
+<tr>
+<td>1 día antes sin presentar</td>
+<td>Coordinación</td>
+<td>Correo de escalamiento</td>
+</tr>
+<tr>
+<td>El día del vencimiento sin presentar</td>
+<td>Gerencia de Finanzas</td>
+<td>Correo de escalamiento</td>
+</tr>
+<tr>
+<td>Al día siguiente de vencer</td>
+<td>Gerencia General</td>
+<td>Correo de escalamiento</td>
+</tr>
+<tr>
+<td>Cada lunes</td>
+<td>Cada usuario, con lo suyo de la semana</td>
+<td>Correo resumen</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Los avisos se detienen</strong> al marcar la tarea como presentada o anulada.</li>
+<li><strong>Los correos</strong> llegan desde la dirección del sistema (por ejemplo, vencimientos@empresa.com). Si respondes, la respuesta le llega a la coordinación.</li>
+</ul>
+<h3 id="agregar-el-calendario-a-tu-google-calendar-una-sola-vez">Agregar el calendario a tu Google Calendar (una sola vez)</h3>
+<ol>
+<li>En la app, en <em>Inicio</em>, pulsa <em>Agregar</em> en el aviso del calendario (también está en <em>Ayuda y manual → Avisos</em>).</li>
+<li>Google Calendar pregunta si quieres agregar “Vencimientos fiscales”: acepta.</li>
+<li>Para recibir la notificación en tu computadora: en Google Calendar, entra a ⚙️ <em>Configuración → Vencimientos fiscales → Notificaciones de eventos de todo el día</em> y elige <em>1 día antes a las 9:00</em>. Puedes agregar otra de <em>2 días antes</em>.</li>
+<li>Si no quieres ver todas las fechas del área, puedes ocultar el calendario; los correos te seguirán avisando de lo tuyo.
+- <strong>Los días se cambian</strong> en <em>Configuración → Parámetros</em> (Días de aviso y Escalamiento).</li>
+</ol>
+<h3 id="comprobantes">Comprobantes</h3>
+<ul>
+<li><strong>Dónde se guardan:</strong> en Google Drive, en carpetas por año, institución y mes.</li>
+<li><strong>Cuándo son obligatorios:</strong> se define por institución en <em>Obligaciones → Instituciones → Exige comprobante</em>. Por omisión lo exigen Hacienda (DGII) y la Planilla Única (ISSS/AFP).</li>
+<li><strong>Excepciones:</strong> cada obligación puede decir <em>Exigir siempre</em> o <em>No exigir</em>, sin importar la institución.</li>
+<li><strong>Sin comprobante no se cierra:</strong> si es obligatorio, la app no deja marcar la tarea como presentada hasta adjuntar la constancia (PDF o imagen, máximo 10 MB).</li>
+<li><strong>Quién descarga:</strong> gerencias, coordinación y auditoría, más las personas asignadas a esa tarea. Uno por uno desde la tarea, o varios en un ZIP desde <em>Vencimientos</em> (hasta 80 por descarga, ordenados por institución). Cada descarga queda en la bitácora.</li>
+</ul>
+<h2 id="paso-a-paso-por-rol">Paso a paso por rol</h2>
+<p>Estas son las tareas más frecuentes de cada persona.</p>
+<h3 id="coordinacion">Coordinación</h3>
+<p><strong>Marcar una tarea como presentada</strong></p>
+<ol>
+<li>Abre la tarea desde <em>Inicio</em>, <em>Mis tareas</em> o el <em>Calendario</em>.</li>
+<li>Pulsa <em>Marcar presentada</em>.</li>
+<li>Revisa la fecha de presentación y adjunta la constancia.</li>
+<li>Confirma. Los avisos se detienen y el evento del calendario queda con ✔.</li>
+</ol>
+<p><strong>Crear una obligación</strong></p>
+<ol>
+<li>Ve a <em>Obligaciones → + Obligación</em>.</li>
+<li>Escribe qué es y ante qué institución se presenta.</li>
+<li>Elige cuándo vence y completa el dato. Revisa la frase y la próxima fecha que muestra la app.</li>
+<li>Asigna responsable y suplente y define si exige comprobante.</li>
+<li>Guarda. Con <em>Crear ya sus vencimientos</em>, aparecen de inmediato en el calendario.</li>
+</ol>
+<p><strong>Cargar muchas obligaciones a la vez</strong></p>
+<ol>
+<li>Ve a <em>Carga masiva</em> y descarga la plantilla.</li>
+<li>Llénala en Excel, una fila por obligación, y guárdala como CSV.</li>
+<li>Súbela. Revisa la vista previa: solo se importan las filas sin errores.</li>
+</ol>
+<p><strong>Preparar el año siguiente</strong></p>
+<ol>
+<li>En <em>Configuración</em>, revisa los asuetos del año nuevo.</li>
+<li>En <em>Obligaciones</em>, pulsa <em>Generar año</em> y elige el año.</li>
+</ol>
+<p><strong>Agregar a una persona</strong></p>
+<ol>
+<li>Ve a <em>Equipo y roles → + Usuario</em>.</li>
+<li>Escribe nombre, correo y rol. Le llega un correo con el acceso.</li>
+</ol>
+<p><strong>Hacer que una institución exija comprobante</strong></p>
+<p>Ve a <em>Obligaciones → Instituciones</em> y marca <em>Exige comprobante</em>.</p>
+<h3 id="sustituto-o-delegado">Sustituto o delegado</h3>
+<ol>
+<li>En <em>Inicio</em> verás tu tarea más urgente y un botón para resolverla.</li>
+<li>En <em>Mis tareas</em> están agrupadas: atrasadas, hoy y mañana, esta semana y próximos 30 días.</li>
+<li>Si la obligación requiere revisión, pulsa <em>Marcar preparada</em>. Avisaremos a quien debe aprobarla.</li>
+</ol>
+<h3 id="gerencias">Gerencias</h3>
+<ol>
+<li><em>Inicio</em> muestra el porcentaje presentado a tiempo y el calendario de los próximos 30 días.</li>
+<li>También muestra lo que requiere atención, la tendencia por mes, el semáforo por institución y la carga del equipo.</li>
+<li>Para aprobar, abre lo que está en <em>Por revisar y aprobar</em> y pulsa <em>Aprobar revisión</em>, o <em>Devolver</em> con el motivo.</li>
+<li><em>Indicadores</em> tiene el detalle por mes, responsable e institución.</li>
+</ol>
+<h3 id="auditoria">Auditoría</h3>
+<ol>
+<li>Ve a <em>Vencimientos</em> y pulsa <em>Presentadas</em>.</li>
+<li>Filtra por año, mes o institución.</li>
+<li>Pulsa <em>Comprobantes (ZIP)</em>.</li>
+<li>Revisa la <em>Bitácora</em> en <em>Configuración</em> para ver quién hizo cada cambio.</li>
+</ol>
+<h3 id="vacaciones-o-ausencias-todos">Vacaciones o ausencias (todos)</h3>
+<ol>
+<li>Ve a <em>Equipo y roles → + Delegación</em>.</li>
+<li>Elige quién te cubre y el rango de fechas.</li>
+<li>En ese rango, esa persona recibe tus avisos y puede ejecutar tus tareas. Al terminar, todo vuelve solo.</li>
+</ol>
+<h2 id="glosario-de-campos">Glosario de campos</h2>
+<p>Cada campo de los formularios, en el orden en que aparece en la app.</p>
+<h3 id="obligacion-obligaciones-obligacion">Obligación (Obligaciones → + Obligación)</h3>
+<div class="tabla"><table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Qué significa</th>
+<th>Ejemplo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nombre</td>
+<td>Cómo la conoce el equipo; aparece en correos y calendario.</td>
+<td>Declaración y pago de IVA</td>
+</tr>
+<tr>
+<td>Formulario o código</td>
+<td>Número del formulario oficial, si tiene.</td>
+<td>F-07</td>
+</tr>
+<tr>
+<td>Institución</td>
+<td>Ante quién se presenta.</td>
+<td>Ministerio de Hacienda (DGII)</td>
+</tr>
+<tr>
+<td>¿Cuándo vence?</td>
+<td>La forma de calcular la fecha límite (ver la sección de fechas).</td>
+<td>El día hábil número N del mes siguiente</td>
+</tr>
+<tr>
+<td>¿Cada cuánto se presenta?</td>
+<td>Periodicidad: mensual, bimestral, trimestral, semestral o anual.</td>
+<td>Mensual</td>
+</tr>
+<tr>
+<td>Día hábil número / Día del mes / Fechas / Fecha</td>
+<td>El dato que pide la forma de vencimiento elegida.</td>
+<td>10 · 15 · 30/04 · 15/12/2026</td>
+</tr>
+<tr>
+<td>Responsable</td>
+<td>Quien hace la tarea y recibe los avisos.</td>
+<td>Coordinadora</td>
+</tr>
+<tr>
+<td>Suplente</td>
+<td>Quien la cubre; también recibe avisos.</td>
+<td>Sustituto</td>
+</tr>
+<tr>
+<td>Comprobante al marcar presentada</td>
+<td>Según la institución, Exigir siempre o No exigir.</td>
+<td>Según la institución</td>
+</tr>
+<tr>
+<td>Requiere revisión</td>
+<td>Otra persona debe aprobarla antes de presentarla.</td>
+<td>Sí, para la renta anual</td>
+</tr>
+<tr>
+<td>Implica pago</td>
+<td>Agrega el paso Pagada después de Presentada.</td>
+<td>Sí, para el IVA</td>
+</tr>
+<tr>
+<td>Activa</td>
+<td>Si se desactiva, deja de crear fechas nuevas.</td>
+<td>Sí</td>
+</tr>
+<tr>
+<td>Notas</td>
+<td>Instrucciones o documentos necesarios.</td>
+<td>Pedir libro de ventas a contabilidad</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="institucion-obligaciones-instituciones">Institución (Obligaciones → Instituciones)</h3>
+<div class="tabla"><table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Qué significa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nombre</td>
+<td>Nombre completo.</td>
+</tr>
+<tr>
+<td>Sigla o nombre corto</td>
+<td>Se usa en listas, carpetas de Drive y la plantilla. Ej.: DGII.</td>
+</tr>
+<tr>
+<td>Portal</td>
+<td>Dirección web; aparece como <em>Abrir portal</em> en cada tarea.</td>
+</tr>
+<tr>
+<td>Exige comprobante</td>
+<td>Obliga a adjuntar la constancia en todas sus obligaciones, salvo excepciones.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="tarea-o-vencimiento-al-abrir-una-tarea">Tarea o vencimiento (al abrir una tarea)</h3>
+<div class="tabla"><table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Qué significa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fecha límite</td>
+<td>Ya corrida por fines de semana y asuetos.</td>
+</tr>
+<tr>
+<td>Plazo</td>
+<td>Días que faltan, o días de atraso.</td>
+</tr>
+<tr>
+<td>Periodo</td>
+<td>Lo que se declara. Ej.: Enero 2026.</td>
+</tr>
+<tr>
+<td>Fecha de presentación</td>
+<td>Cuándo se presentó en realidad; define si fue a tiempo.</td>
+</tr>
+<tr>
+<td>Comprobante</td>
+<td>La constancia adjunta.</td>
+</tr>
+<tr>
+<td>Historial</td>
+<td>Quién la preparó, aprobó, presentó y pagó, y cuándo.</td>
+</tr>
+<tr>
+<td>Notas</td>
+<td>Comentarios y motivos de devolución, con fecha y autor.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="parametros-generales-configuracion">Parámetros generales (Configuración)</h3>
+<div class="tabla"><table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Qué significa</th>
+<th>Valor inicial</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nombre de la empresa</td>
+<td>Aparece en la app y en los correos.</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Dirección de la app</td>
+<td>Enlace del botón <em>Abrir la app</em> en los correos.</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Las respuestas a los avisos llegan a</td>
+<td>Correo que recibe las respuestas cuando alguien contesta un aviso.</td>
+<td>El de la coordinación</td>
+</tr>
+<tr>
+<td>Enlace al manual de uso</td>
+<td>Opcional: otro manual en lugar de esta página.</td>
+<td>Vacío (usa esta página)</td>
+</tr>
+<tr>
+<td>Días de aviso</td>
+<td>Días antes del vencimiento en que se envía correo.</td>
+<td>5, 2, 1, 0</td>
+</tr>
+<tr>
+<td>Escalamiento</td>
+<td>Días antes del vencimiento para avisar a Coordinación, Gerencia de Finanzas y Gerencia General. Negativo = después de vencer.</td>
+<td>1, 0, −1</td>
+</tr>
+<tr>
+<td>Los correos salen desde (alias)</td>
+<td>Alias de la cuenta dueña desde el que se envían los correos.</td>
+<td>vencimientos@empresa.com</td>
+</tr>
+<tr>
+<td>Calendario</td>
+<td>Compartido (cada persona agrega “Vencimientos fiscales”) o Invitación al responsable y suplente.</td>
+<td>Compartido</td>
+</tr>
+<tr>
+<td>Anticipación del evento</td>
+<td>Con cuántos días se crea el evento de calendario.</td>
+<td>60</td>
+</tr>
+<tr>
+<td>Resumen semanal</td>
+<td>Enviar el resumen de los lunes.</td>
+<td>SI</td>
+</tr>
+<tr>
+<td>Exigir comprobante (valor general)</td>
+<td>Se aplica a instituciones sin regla propia.</td>
+<td>NO</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="plantilla-de-carga-masiva">Plantilla de carga masiva</h3>
+<p>Una fila por obligación, con las columnas separadas por punto y coma.</p>
+<div class="tabla"><table>
+<thead>
+<tr>
+<th>Columna</th>
+<th>¿Obligatoria?</th>
+<th>Qué va</th>
+<th>Ejemplo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>nombre</td>
+<td>Sí</td>
+<td>Nombre de la obligación.</td>
+<td>Declaración y pago de IVA</td>
+</tr>
+<tr>
+<td>formulario</td>
+<td>No</td>
+<td>Código del formulario.</td>
+<td>F-07</td>
+</tr>
+<tr>
+<td>institucion</td>
+<td>Sí</td>
+<td>Sigla o nombre; si no existe se crea.</td>
+<td>DGII</td>
+</tr>
+<tr>
+<td>periodicidad</td>
+<td>Sí, salvo FECHAS y UNICA</td>
+<td>MENSUAL, BIMESTRAL, TRIMESTRAL, SEMESTRAL o ANUAL.</td>
+<td>MENSUAL</td>
+</tr>
+<tr>
+<td>regla</td>
+<td>Sí</td>
+<td>HABILES, DIA_FIJO, ULTIMO_HABIL, FECHAS o UNICA.</td>
+<td>HABILES</td>
+</tr>
+<tr>
+<td>parametro</td>
+<td>Según la regla</td>
+<td>HABILES: número de día hábil. DIA_FIJO: día. FECHAS: día/mes. UNICA: día/mes/año. ULTIMO_HABIL: vacío.</td>
+<td>10 · 15 · 30/04 · 30/06/2027</td>
+</tr>
+<tr>
+<td>responsable_email</td>
+<td>Sí</td>
+<td>Correo de un usuario activo.</td>
+<td>coordinacion@empresa.com</td>
+</tr>
+<tr>
+<td>suplente_email</td>
+<td>No</td>
+<td>Correo de otra persona.</td>
+<td>sustituto@empresa.com</td>
+</tr>
+<tr>
+<td>requiere_revision</td>
+<td>No</td>
+<td>SI o NO.</td>
+<td>NO</td>
+</tr>
+<tr>
+<td>implica_pago</td>
+<td>No</td>
+<td>SI o NO.</td>
+<td>SI</td>
+</tr>
+<tr>
+<td>exigir_comprobante</td>
+<td>No</td>
+<td>SI, NO o vacío (lo que diga la institución).</td>
+<td>—</td>
+</tr>
+<tr>
+<td>notas</td>
+<td>No</td>
+<td>Comentarios.</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="preguntas-frecuentes">Preguntas frecuentes</h2>
+<h3 id="por-que-una-fecha-no-coincide-con-el-dia-que-dice-la-ley">¿Por qué una fecha no coincide con el día que dice la ley?</h3>
+<p>Si cae en fin de semana o asueto, la app la corre al siguiente día hábil. Revisa que los asuetos del año estén cargados en <em>Configuración</em>.</p>
+<h3 id="puedo-cambiar-una-fecha-ya-generada">¿Puedo cambiar una fecha ya generada?</h3>
+<p>Si el cambio es para todos los periodos, edita la obligación. Si es una excepción, crea un vencimiento puntual con <em>+ Vencimiento</em> y anula el anterior.</p>
+<h3 id="no-me-deja-marcar-la-tarea-como-presentada">No me deja marcar la tarea como presentada</h3>
+<p>La institución u obligación exige comprobante. Adjunta la constancia en PDF o como foto.</p>
+<h3 id="deje-de-recibir-avisos-de-una-tarea">Dejé de recibir avisos de una tarea</h3>
+<p>Los avisos se detienen cuando está presentada o anulada. Si sigue abierta, confirma que eres responsable, suplente o que tienes una delegación activa.</p>
+<h3 id="por-que-el-gerente-administrativo-no-ve-el-boton-para-marcar-presentada">¿Por qué el Gerente Administrativo no ve el botón para marcar presentada?</h3>
+<p>Su rol es de consulta. Si un día debe ejecutar tareas, la coordinadora lo activa en <em>Permisos por rol</em>.</p>
+<h3 id="el-equipo-crecio-que-cambio">El equipo creció, ¿qué cambio?</h3>
+<p>Da de alta a las personas, asígnales obligaciones y, si hace falta, ajusta <em>Permisos por rol</em>. No hay que modificar la app.</p>
+<h3 id="donde-veo-quien-cambio-algo">¿Dónde veo quién cambió algo?</h3>
+<p>En <em>Configuración → Bitácora</em>, con fecha, persona y detalle.</p><p class="pie">Última actualización: 2 de diciembre de 2026. Si algo no coincide con lo que ves en la app, avisa a la coordinación.</p></main>
+</div>
+<script>
+{
+  const enlaces = [...document.querySelectorAll('nav.indice a')];
+  const secciones = enlaces.map(a => document.getElementById(a.hash.slice(1))).filter(Boolean);
+  const marcar = () => {
+    let actual = secciones[0];
+    for (const s of secciones) if (s.getBoundingClientRect().top < 120) actual = s;
+    enlaces.forEach(a => a.classList.toggle('activo', actual && a.hash === '#' + actual.id));
+  };
+  addEventListener('scroll', marcar, { passive: true });
+  marcar();
+}
+</script>
+</body>
+</html>
