@@ -178,7 +178,7 @@
   var LOGO = '<span class="logo-marca"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></span>';
 
   function arteAcceso(empresa) {
-    return '<div class="acceso-arte"><div class="logo" style="color:#fff">' + LOGO + '<span>' + h(empresa || 'Vencimientos fiscales') + '</span></div>' +
+    return '<div class="acceso-arte"><div class="logo" style="color:#fff">' + LOGO + '<span id="acceso-empresa">' + h(empresa || 'Vencimientos fiscales') + '</span></div>' +
       '<div><h2>Ninguna declaración se nos pasa.</h2><p>Alertas, calendario y control de cumplimiento de las obligaciones ante Hacienda y demás instituciones, en un solo lugar.</p>' +
       '<div class="puntos"><div class="punto"><span>' + ico('campana') + '</span>Avisos por correo y en tu calendario antes de cada fecha</div>' +
       '<div class="punto"><span>' + ico('escudo') + '</span>Responsable, suplente y escalamiento automático</div>' +
@@ -222,7 +222,7 @@
     $('#otro').onclick = function () { $('#f2').classList.add('oculto'); $('#f1').classList.remove('oculto'); };
     llamar('configPublica').then(function (c) {
       var cid = (window.CONFIG && window.CONFIG.GOOGLE_CLIENT_ID) || c.googleClientId;
-      if (c.empresa) { var l = $('.acceso-arte .logo span'); if (l) l.textContent = c.empresa; }
+      if (c.empresa) { var l = $('#acceso-empresa'); if (l) l.textContent = c.empresa; }
       if (!cid) return;
       var s = document.createElement('script');
       s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
