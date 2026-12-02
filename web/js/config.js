@@ -8,6 +8,6 @@
  *          se entra con un código enviado al correo.
  */
 window.CONFIG = {
-  API_URL: '',
+  API_URL: 'https://script.google.com/macros/s/AKfycbxb_1CrFkjSaSp-QROiUxHevn1L6M2tjbjmHceOh8sm1n6sQDcJZViMhBR2tpFaL9ww/exec',
   GOOGLE_CLIENT_ID: ''
 };
