@@ -69,18 +69,19 @@ function crearEfectosGoogle_() {
         if (!id) return { compartidos: 0 };
         var actuales = {};
         (Calendar.Acl.list(id).items || []).forEach(function (r) { if (r.scope && r.scope.type === 'user') actuales[String(r.scope.value).toLowerCase()] = r; });
-        var n = 0, yo = Session.getEffectiveUser().getEmail().toLowerCase();
+        var nuevos = [], ya = 0, yo = Session.getEffectiveUser().getEmail().toLowerCase();
         emails.forEach(function (e) {
           e = String(e).toLowerCase();
-          if (e === yo || actuales[e]) return;
+          if (e === yo) return;
+          if (actuales[e]) { ya++; return; }
           Calendar.Acl.insert({ role: 'reader', scope: { type: 'user', value: e } }, id, { sendNotifications: false });
-          n++;
+          nuevos.push(e);
         });
         // quita el acceso a quien ya no es usuario activo
         Object.keys(actuales).forEach(function (e) {
           if (e !== yo && actuales[e].role === 'reader' && emails.map(function (x) { return String(x).toLowerCase(); }).indexOf(e) < 0) Calendar.Acl.remove(id, actuales[e].id);
         });
-        return { compartidos: n };
+        return { compartidos: nuevos.length, nuevos: nuevos, yaTenian: ya };
       }
     },
 

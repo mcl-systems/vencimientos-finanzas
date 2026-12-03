@@ -18,12 +18,12 @@ var VERSION_APP = '1.0.0';
 var TABLAS = {
   Usuarios: { clave: 'email', columnas: ['email', 'nombre', 'rol', 'adminSistema', 'activo', 'creadoEn'] },
   Instituciones: { clave: 'id', columnas: ['id', 'sigla', 'nombre', 'portal', 'activa', 'comprobanteObligatorio'] },
-  Obligaciones: { clave: 'id', columnas: ['id', 'nombre', 'formulario', 'institucionId', 'periodicidad', 'regla', 'parametro', 'responsable', 'suplente', 'requiereRevision', 'implicaPago', 'comprobante', 'activa', 'verificar', 'notas', 'actualizadoEn'] },
+  Obligaciones: { clave: 'id', columnas: ['id', 'nombre', 'formulario', 'institucionId', 'periodicidad', 'regla', 'parametro', 'responsable', 'suplente', 'requiereRevision', 'implicaPago', 'comprobante', 'activa', 'verificar', 'notas', 'actualizadoEn', 'eliminada', 'eliminadaEn', 'eliminadaPor', 'motivoEliminacion'] },
   Vencimientos: { clave: 'id', columnas: ['id', 'obligacionId', 'periodo', 'etiqueta', 'fechaVence', 'manual', 'responsable', 'suplente', 'requiereRevision', 'implicaPago', 'estado', 'preparadoPor', 'preparadoEn', 'revisadoPor', 'revisadoEn', 'presentadoPor', 'presentadoEn', 'pagadoEn', 'comprobanteUrl', 'comprobanteId', 'comprobanteNombre', 'notas', 'eventoId', 'eventoFirma', 'avisos', 'creadoPor', 'creadoEn', 'actualizadoEn'] },
   Delegaciones: { clave: 'id', columnas: ['id', 'de', 'a', 'desde', 'hasta', 'motivo', 'creadoPor', 'creadoEn'] },
   Feriados: { clave: 'fecha', columnas: ['fecha', 'motivo'] },
   Config: { clave: 'clave', columnas: ['clave', 'valor', 'descripcion'] },
-  Bitacora: { clave: 'id', columnas: ['id', 'fecha', 'usuario', 'accion', 'detalle'] }
+  Bitacora: { clave: 'id', columnas: ['id', 'fecha', 'usuario', 'accion', 'detalle', 'ref'] }
 };
 
 function ErrorApp(mensaje) { this.name = 'ErrorApp'; this.message = mensaje; }
@@ -56,8 +56,8 @@ function crearNucleo(store, efectos) {
   function nombreDe(email) { var u = usuario(email); return u ? (u.nombre || u.email) : (email || '—'); }
   function activos() { return usuarios().filter(function (u) { return si(u.activo); }); }
   function delegaciones() { return store.todos('Delegaciones'); }
-  function registrar(u, accion, detalle) {
-    store.insertar('Bitacora', { id: efectos.nuevoId('B'), fecha: efectos.ahora(), usuario: u ? u.email : 'sistema', accion: accion, detalle: detalle || '' });
+  function registrar(u, accion, detalle, ref) {
+    store.insertar('Bitacora', { id: efectos.nuevoId('B'), fecha: efectos.ahora(), usuario: u ? u.email : 'sistema', accion: accion, detalle: detalle || '', ref: ref || '' });
   }
   function obligacion(id) { return buscar('Obligaciones', 'id', id); }
   function institucion(id) { return buscar('Instituciones', 'id', id); }
@@ -78,9 +78,36 @@ function crearNucleo(store, efectos) {
   }
   function modoCompartido() { return String(config().CALENDARIO_MODO || '').toUpperCase() === 'COMPARTIDO'; }
   /** En modo COMPARTIDO, da acceso de lectura al calendario a los usuarios activos (sin enviar correo). */
+  function enlaceCalendario() {
+    var id = config().CALENDARIO_ID;
+    return id ? 'https://calendar.google.com/calendar/u/0/r?cid=' + encodeURIComponent(id) : '';
+  }
+  function bloqueCalendario() {
+    var url = enlaceCalendario();
+    if (!modoCompartido() || !url) return '';
+    return '<div style="background:#e5f4ef;border-radius:10px;padding:14px 16px;margin:16px 0"><b>Agrega el calendario “Vencimientos fiscales” a tu Google Calendar</b><br>' +
+      'Es un solo clic y verás todas las fechas del área.<p style="margin:12px 0 4px"><a href="' + esc(url) + '" style="background:#0e8f6f;color:#fff;padding:9px 16px;border-radius:8px;text-decoration:none;font-weight:600">Agregar a mi calendario</a></p>' +
+      '<span style="font-size:12px;color:#52606d">Después, en Google Calendar → Configuración → Vencimientos fiscales → Notificaciones de eventos de todo el día, elige “1 día antes a las 9:00”.</span></div>';
+  }
+  /**
+   * En modo COMPARTIDO, da acceso de lectura al calendario a los usuarios activos (sin el aviso de Google)
+   * y envía a cada persona nueva un correo con el botón para agregarlo a su Google Calendar.
+   */
   function compartirCalendario() {
     if (!modoCompartido() || !efectos.calendario || !efectos.calendario.compartir) return null;
-    try { return efectos.calendario.compartir(activos().map(function (x) { return x.email; })); } catch (e) { return { error: String(e.message || e) }; }
+    var r;
+    try { r = efectos.calendario.compartir(activos().map(function (x) { return x.email; })) || {}; } catch (e) { return { error: String(e.message || e) }; }
+    (r.nuevos || []).forEach(function (email) {
+      try {
+        enviar([email], 'Agrega el calendario de vencimientos fiscales', 'Tu calendario de vencimientos', '<p>Hola ' + esc(nombreDe(email)) + ', ya tienes acceso al calendario con todas las fechas de declaraciones e informes del área.</p>' + bloqueCalendario());
+      } catch (e) { /* sin cuota de correo: se reintenta con el botón de la app */ }
+    });
+    return r;
+  }
+  /** Mantiene creados los vencimientos de las obligaciones activas desde hoy hasta 12 meses adelante. */
+  function generarHorizonte(obs, u) {
+    var hoy = efectos.hoy(), hasta = R.sumarDias(hoy, 366), a = +hoy.slice(0, 4);
+    return generarPara(obs, a, u, false, hasta) + generarPara(obs, a + 1, u, false, hasta);
   }
   function aplicarPermisos() { R.establecerPermisos(config().PERMISOS || null); }
   function puedeVerComprobante(u, v) {
@@ -135,7 +162,8 @@ function crearNucleo(store, efectos) {
       }
       return true;
     }
-    var limite = R.sumarDias(hoy, parseInt(cfg.CALENDARIO_DIAS, 10) || 60);
+    // en modo compartido no hay invitaciones que saturen correos: se publica todo el año siguiente
+    var limite = R.sumarDias(hoy, modoCompartido() ? 400 : (parseInt(cfg.CALENDARIO_DIAS, 10) || 60));
     if (!v.eventoId && (v.fechaVence < hoy || v.fechaVence > limite || R.estaCerrado(v))) return false;
     var ob = obligacion(v.obligacionId) || {};
     var inst = institucion(ob.institucionId) || {};
@@ -171,7 +199,7 @@ function crearNucleo(store, efectos) {
   // generación de vencimientos
   // -------------------------------------------------------------------------
   /** Crea los vencimientos que faltan. Por defecto omite fechas ya pasadas (para no generar "vencidas" ficticias). */
-  function generarPara(obs, anio, u, incluirPasados) {
+  function generarPara(obs, anio, u, incluirPasados, hasta) {
     var fer = feriados(), existentes = {}, creados = 0, hoy = efectos.hoy();
     store.todos('Vencimientos').forEach(function (v) { existentes[v.obligacionId + '|' + v.periodo] = true; });
     obs.forEach(function (ob) {
@@ -179,6 +207,7 @@ function crearNucleo(store, efectos) {
       R.calcularVencimientos(ob, anio, fer).forEach(function (x) {
         if (existentes[ob.id + '|' + x.periodo]) return;
         if (!incluirPasados && x.fecha < hoy) return;
+        if (hasta && x.fecha > hasta) return;
         existentes[ob.id + '|' + x.periodo] = true;
         store.insertar('Vencimientos', {
           id: efectos.nuevoId('V'), obligacionId: ob.id, periodo: x.periodo, etiqueta: x.etiqueta, fechaVence: x.fecha, manual: false,
@@ -286,14 +315,49 @@ function crearNucleo(store, efectos) {
     return r.obligacion;
   }
 
+  var NOMBRES_CAMPO = { nombre: 'nombre', formulario: 'formulario', institucionId: 'institución', periodicidad: 'periodicidad', regla: 'forma de vencimiento', parametro: 'dato de la fecha', responsable: 'responsable', suplente: 'suplente', requiereRevision: 'requiere revisión', implicaPago: 'implica pago', comprobante: 'comprobante', activa: 'activa', notas: 'notas' };
+  function cambiosObligacion(antes, despues) {
+    return Object.keys(NOMBRES_CAMPO).filter(function (k) {
+      var a = antes[k], b = despues[k];
+      if (typeof b === 'boolean' || k === 'activa' || k === 'requiereRevision' || k === 'implicaPago') return si(a) !== si(b);
+      return String(a == null ? '' : a).trim() !== String(b == null ? '' : b).trim();
+    }).map(function (k) {
+      var a = antes[k], b = despues[k];
+      if (k === 'responsable' || k === 'suplente') { a = a ? nombreDe(a) : '—'; b = b ? nombreDe(b) : '—'; }
+      if (k === 'institucionId') { a = (institucion(a) || {}).nombre || a; b = (institucion(b) || {}).nombre || b; }
+      if (k === 'activa' || k === 'requiereRevision' || k === 'implicaPago') { a = si(a) ? 'sí' : 'no'; b = si(b) ? 'sí' : 'no'; }
+      if (k === 'regla' || k === 'parametro' || k === 'periodicidad') return NOMBRES_CAMPO[k] + ': ' + R.describirRegla(despues);
+      return NOMBRES_CAMPO[k] + ': ' + (a === '' || a == null ? '—' : a) + ' → ' + (b === '' || b == null ? '—' : b);
+    });
+  }
+  /** Borra fechas futuras aún no trabajadas (y su evento) de una obligación. */
+  function quitarPendientesFuturos(obId, soloGeneradas) {
+    var hoy = efectos.hoy(), n = 0;
+    store.todos('Vencimientos').forEach(function (v) {
+      if (v.obligacionId !== obId || v.estado !== 'PENDIENTE' || v.preparadoPor || v.fechaVence < hoy) return;
+      if (soloGeneradas && si(v.manual)) return;
+      if (v.eventoId && efectos.calendario) { try { efectos.calendario.eliminar(v.eventoId); } catch (e) { /* ya no existe */ } }
+      store.eliminar('Vencimientos', v.id);
+      n++;
+    });
+    return n;
+  }
+
   A.guardarObligacion = function (u, d) {
     exigir(u, 'EDITAR_OBLIGACIONES');
     var ob = validarObligacion(d);
     ob.activa = d.activa === undefined ? true : si(d.activa);
     ob.actualizadoEn = efectos.ahora();
-    var id = d.id, previa = id ? obligacion(id) : null, actualizados = 0;
+    var id = d.id, previa = id ? obligacion(id) : null, actualizados = 0, recalculadas = 0;
+    if (previa && si(previa.eliminada)) falla('Esta obligación fue eliminada. Restáurala desde su historial para editarla.');
     if (previa) {
+      var cambios = cambiosObligacion(previa, ob);
       store.actualizar('Obligaciones', id, ob);
+      var reglaCambio = previa.regla !== ob.regla || String(previa.parametro) !== String(ob.parametro) || previa.periodicidad !== ob.periodicidad;
+      if (reglaCambio || !ob.activa) {
+        // las fechas futuras sin trabajar se rehacen con la regla nueva (o se quitan si se desactivó)
+        recalculadas = quitarPendientesFuturos(id, true);
+      }
       if (si(d.aplicarPendientes)) {
         var hoy = efectos.hoy();
         store.todos('Vencimientos').forEach(function (v) {
@@ -302,17 +366,89 @@ function crearNucleo(store, efectos) {
           actualizados++;
         });
       }
-      registrar(u, 'Editar obligación', ob.nombre + (actualizados ? ' (+' + actualizados + ' pendientes actualizados)' : ''));
+      registrar(u, 'Editar obligación', ob.nombre + (cambios.length ? ' — ' + cambios.join('; ') : ' — sin cambios') + (actualizados ? ' (' + actualizados + ' pendientes actualizados)' : ''), id);
     } else {
       id = efectos.nuevoId('OB');
       ob.id = id;
       store.insertar('Obligaciones', ob);
-      registrar(u, 'Crear obligación', ob.nombre);
+      registrar(u, 'Crear obligación', ob.nombre + ' — ' + R.describirRegla(ob) + ' · responsable ' + nombreDe(ob.responsable), id);
     }
     var creados = 0;
-    if (si(d.generar)) creados = generarPara([obligacion(id)], +(d.anio || efectos.hoy().slice(0, 4)), u);
-    sincronizarCalendario(15);
-    return { id: id, pendientesActualizados: actualizados, creados: creados };
+    if (si(d.generar) || recalculadas) creados = generarHorizonte([obligacion(id)], u);
+    sincronizarCalendario(60);
+    return { id: id, pendientesActualizados: actualizados, creados: creados, recalculadas: recalculadas };
+  };
+
+  /** Resumen de lo que pasará al eliminar (para mostrarlo antes de confirmar). */
+  A.previaEliminarObligacion = function (u, d) {
+    exigir(u, 'EDITAR_OBLIGACIONES');
+    var ob = obligacion(d.id); if (!ob) falla('No existe la obligación.');
+    var hoy = efectos.hoy(), vs = store.todos('Vencimientos').filter(function (v) { return v.obligacionId === ob.id; });
+    var futuras = vs.filter(function (v) { return v.estado === 'PENDIENTE' && !v.preparadoPor && v.fechaVence >= hoy; }).length;
+    var cerradas = vs.filter(function (v) { return v.estado === 'PRESENTADA' || v.estado === 'PAGADA'; }).length;
+    var enCurso = vs.length - futuras - cerradas - vs.filter(function (v) { return v.estado === 'ANULADA'; }).length;
+    return { futuras: futuras, cerradas: cerradas, enCurso: enCurso, total: vs.length };
+  };
+
+  /**
+   * Eliminar una obligación:
+   *  - borra sus fechas futuras sin trabajar y sus eventos de calendario;
+   *  - anula las que quedaron abiertas (en curso o vencidas);
+   *  - si ya tiene presentaciones, la conserva oculta (eliminada) para el historial y la auditoría;
+   *    si nunca se presentó nada, la borra por completo.
+   */
+  A.eliminarObligacion = function (u, d) {
+    exigir(u, 'EDITAR_OBLIGACIONES');
+    var ob = obligacion(d.id); if (!ob) falla('No existe la obligación.');
+    var motivo = String(d.motivo || '').trim();
+    if (!motivo) falla('Escribe el motivo de la eliminación.');
+    var borradas = quitarPendientesFuturos(ob.id, false), anuladas = 0;
+    var hoy = efectos.hoy();
+    store.todos('Vencimientos').forEach(function (v) {
+      if (v.obligacionId !== ob.id || R.estaCerrado(v)) return;
+      if (v.eventoId && efectos.calendario) { try { efectos.calendario.eliminar(v.eventoId); } catch (e) { /* ya no existe */ } }
+      store.actualizar('Vencimientos', v.id, { estado: 'ANULADA', eventoId: '', eventoFirma: '', notas: (v.notas ? v.notas + '\n' : '') + '[' + hoy + ' ' + u.email + '] Anulada al eliminar la obligación: ' + motivo, actualizadoEn: efectos.ahora() });
+      anuladas++;
+    });
+    var conHistoria = store.todos('Vencimientos').some(function (v) { return v.obligacionId === ob.id && (v.estado === 'PRESENTADA' || v.estado === 'PAGADA'); });
+    if (conHistoria) {
+      store.actualizar('Obligaciones', ob.id, { eliminada: true, activa: false, eliminadaEn: efectos.ahora(), eliminadaPor: u.email, motivoEliminacion: motivo, actualizadoEn: efectos.ahora() });
+    } else {
+      store.todos('Vencimientos').forEach(function (v) { if (v.obligacionId === ob.id) store.eliminar('Vencimientos', v.id); });
+      store.eliminar('Obligaciones', ob.id);
+    }
+    registrar(u, 'Eliminar obligación', ob.nombre + ' — motivo: ' + motivo + ' · ' + borradas + ' fechas futuras borradas, ' + anuladas + ' anuladas' + (conHistoria ? '; se conserva el historial' : '; no tenía presentaciones, se borró por completo'), ob.id);
+    return { borradas: borradas, anuladas: anuladas, conservada: conHistoria };
+  };
+
+  A.restaurarObligacion = function (u, d) {
+    exigir(u, 'EDITAR_OBLIGACIONES');
+    var ob = obligacion(d.id); if (!ob || !si(ob.eliminada)) falla('La obligación no está eliminada.');
+    store.actualizar('Obligaciones', ob.id, { eliminada: false, activa: false, eliminadaEn: '', eliminadaPor: '', motivoEliminacion: '', actualizadoEn: efectos.ahora() });
+    registrar(u, 'Restaurar obligación', ob.nombre + ' (queda inactiva hasta que la actives)', ob.id);
+    return { id: ob.id };
+  };
+
+  /** Historial de una obligación: todos sus vencimientos, indicadores y cambios registrados. */
+  A.historialObligacion = function (u, d) {
+    var ob = obligacion(d.id); if (!ob) falla('No existe la obligación.');
+    var hoy = efectos.hoy(), dl = delegaciones();
+    var vs = store.todos('Vencimientos').filter(function (v) { return v.obligacionId === ob.id; });
+    var verTodo = R.puede(u, 'VER_TODO');
+    if (!verTodo && !mismo(ob.responsable, u.email) && !mismo(ob.suplente, u.email) && !vs.some(function (v) { return R.puedeVer(u, v, dl, hoy); })) falla('No tienes acceso a esta obligación.');
+    if (!verTodo) vs = vs.filter(function (v) { return R.puedeVer(u, v, dl, hoy); });
+    vs = vs.map(function (v) {
+      v.requiereComprobante = requiereComprobante(v);
+      v.tieneComprobante = !!(v.comprobanteId || v.comprobanteUrl);
+      if (!puedeVerComprobante(u, v)) { v.comprobanteUrl = ''; v.comprobanteId = ''; }
+      if (String(v.comprobanteUrl).indexOf('data:') === 0) v.comprobanteUrl = '';
+      delete v.eventoId; delete v.eventoFirma;
+      return v;
+    }).sort(function (a, b) { return a.fechaVence < b.fechaVence ? 1 : -1; });
+    var ids = {}; vs.forEach(function (v) { ids[v.id] = true; });
+    var cambios = (R.puede(u, 'VER_BITACORA') || verTodo) ? store.todos('Bitacora').filter(function (b) { return b.ref === ob.id; })
+      .sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; }).slice(0, 300) : [];
+    return { obligacion: ob, vencimientos: vs, indicadores: R.indicadores(vs, hoy), cambios: cambios, hoy: hoy };
   };
 
   A.generarVencimientos = function (u, d) {
@@ -323,7 +459,7 @@ function crearNucleo(store, efectos) {
     if (d.obligacionIds && d.obligacionIds.length) obs = obs.filter(function (o) { return d.obligacionIds.indexOf(o.id) >= 0; });
     var n = generarPara(obs, anio, u, si(d.incluirPasados));
     registrar(u, 'Generar vencimientos', anio + ': ' + n + ' nuevos' + (si(d.incluirPasados) ? ' (incluye fechas pasadas)' : ''));
-    var cal = sincronizarCalendario(20);
+    var cal = sincronizarCalendario(80);
     return { creados: n, calendario: cal };
   };
 
@@ -342,7 +478,7 @@ function crearNucleo(store, efectos) {
       avisos: '', notas: d.notas ? '[' + efectos.hoy() + ' ' + u.email + '] ' + d.notas : '', creadoPor: u.email, creadoEn: efectos.ahora(), actualizadoEn: efectos.ahora()
     };
     store.insertar('Vencimientos', v);
-    registrar(u, 'Crear vencimiento', tituloVenc(v) + ' · ' + v.fechaVence);
+    registrar(u, 'Crear vencimiento', tituloVenc(v) + ' · ' + v.fechaVence, v.obligacionId);
     try { sincronizarUno(buscar('Vencimientos', 'id', v.id)); } catch (e) { /* se reintenta en la tarea diaria */ }
     return { id: v.id };
   };
@@ -385,7 +521,7 @@ function crearNucleo(store, efectos) {
     }
     store.actualizar('Vencimientos', v.id, cambios);
     var nv = buscar('Vencimientos', 'id', v.id);
-    registrar(u, R.NOMBRE_ACCION[accion], tituloVenc(nv) + (nota ? ' — ' + nota : ''));
+    registrar(u, R.NOMBRE_ACCION[accion], tituloVenc(nv) + (nota ? ' — ' + nota : ''), nv.obligacionId);
 
     // avisos del flujo de revisión
     var titulo = tituloVenc(nv);
@@ -413,7 +549,7 @@ function crearNucleo(store, efectos) {
     if (sup) { var us = usuario(sup); if (!us || !si(us.activo) || !R.puede(us, 'EJECUTAR') || mismo(sup, resp)) falla('El suplente debe ser otro usuario activo que pueda ejecutar tareas.'); }
     store.actualizar('Vencimientos', v.id, { responsable: resp, suplente: sup, actualizadoEn: efectos.ahora() });
     var nv = buscar('Vencimientos', 'id', v.id);
-    registrar(u, 'Reasignar', tituloVenc(nv) + ' → ' + resp + (sup ? ' / ' + sup : ''));
+    registrar(u, 'Reasignar', tituloVenc(nv) + ' → ' + resp + (sup ? ' / ' + sup : ''), nv.obligacionId);
     enviar([resp, sup], 'Te asignaron: ' + tituloVenc(nv), 'Tienes una nueva tarea asignada',
       '<p><b>' + esc(tituloVenc(nv)) + '</b> vence el <b>' + esc(R.formatoLargo(nv.fechaVence)) + '</b>.</p><p>Responsable: ' + esc(nombreDe(resp)) + (sup ? '<br>Suplente: ' + esc(nombreDe(sup)) : '') + '</p>');
     try { sincronizarUno(nv); } catch (e) { /* tarea diaria */ }
@@ -456,10 +592,9 @@ function crearNucleo(store, efectos) {
       if (r.id) { store.actualizar('Obligaciones', r.id, ob); ids.push(r.id); }
       else { ob.id = efectos.nuevoId('OB'); store.insertar('Obligaciones', ob); ids.push(ob.id); }
     });
-    var anio = parseInt(d.anio, 10) || +efectos.hoy().slice(0, 4);
-    var creados = si(d.generar === undefined ? true : d.generar) ? generarPara(store.todos('Obligaciones').filter(function (o) { return ids.indexOf(o.id) >= 0; }), anio, u) : 0;
-    registrar(u, 'Carga masiva', validas.length + ' obligaciones, ' + creados + ' vencimientos ' + anio + ', ' + res.conErrores + ' filas con error');
-    sincronizarCalendario(20);
+    var creados = si(d.generar === undefined ? true : d.generar) ? generarHorizonte(store.todos('Obligaciones').filter(function (o) { return ids.indexOf(o.id) >= 0; }), u) : 0;
+    registrar(u, 'Carga masiva', validas.length + ' obligaciones, ' + creados + ' vencimientos de los próximos 12 meses, ' + res.conErrores + ' filas con error');
+    sincronizarCalendario(80);
     res.importadas = validas.length;
     res.vencimientosCreados = creados;
     return res;
@@ -476,14 +611,15 @@ function crearNucleo(store, efectos) {
     if (previo) {
       if (mismo(email, u.email) && (!datos.activo || !R.puede(Object.assign({}, previo, datos), 'GESTIONAR_USUARIOS'))) falla('No puedes quitarte tu propio acceso de administración.');
       store.actualizar('Usuarios', previo.email, datos);
+      compartirCalendario();
       registrar(u, 'Editar usuario', email + ' · ' + R.ROLES[d.rol].nombre + (datos.adminSistema ? ' · admin' : '') + (datos.activo ? '' : ' · inactivo'));
     } else {
       datos.email = email; datos.creadoEn = efectos.ahora();
       store.insertar('Usuarios', datos);
       registrar(u, 'Crear usuario', email + ' · ' + R.ROLES[d.rol].nombre);
-      compartirCalendario();
       enviar([email], 'Acceso a la app de vencimientos', 'Te dieron acceso a la app de vencimientos',
         '<p>Hola ' + esc(datos.nombre) + ', ya puedes entrar con tu correo <b>' + esc(email) + '</b>. Tu rol es <b>' + esc(R.ROLES[d.rol].nombre) + '</b>.</p>');
+      compartirCalendario();
     }
     return { email: email };
   };
@@ -531,7 +667,7 @@ function crearNucleo(store, efectos) {
     registrar(u, 'Eliminar feriado', d.fecha + (n ? ' (' + n + ' fechas recalculadas)' : ''));
     return { recalculados: n };
   };
-  var EDITABLES = ['NOMBRE_EMPRESA', 'URL_APP', 'URL_MANUAL', 'CORREO_RESPUESTA', 'CORREO_REMITENTE', 'CALENDARIO_MODO', 'DIAS_AVISO', 'ESCALAMIENTO', 'RESUMEN_SEMANAL', 'CALENDARIO_DIAS', 'COMPROBANTE_OBLIGATORIO'];
+  var EDITABLES = ['NOMBRE_EMPRESA', 'URL_APP', 'URL_MANUAL', 'CORREO_RESPUESTA', 'CORREO_REMITENTE', 'CALENDARIO_MODO', 'GENERACION_AUTOMATICA', 'DIAS_AVISO', 'ESCALAMIENTO', 'RESUMEN_SEMANAL', 'CALENDARIO_DIAS', 'COMPROBANTE_OBLIGATORIO'];
   A.guardarConfig = function (u, d) {
     exigir(u, 'CONFIGURAR');
     var vals = d.valores || {}, n = 0;
@@ -602,6 +738,16 @@ function crearNucleo(store, efectos) {
     var z = efectos.drive.zip(lista, 'comprobantes-' + efectos.hoy() + '.zip');
     registrar(u, 'Descargar comprobantes (ZIP)', lista.length + ' archivo(s)');
     return { nombre: z.nombre, mime: 'application/zip', base64: z.base64, cantidad: lista.length };
+  };
+
+  A.compartirCalendario = function (u) {
+    exigir(u, 'CONFIGURAR');
+    if (!modoCompartido()) falla('El calendario está en modo Invitación; no hay nada que compartir.');
+    var r = compartirCalendario() || {};
+    if (r.error) falla('No se pudo compartir el calendario: ' + r.error);
+    var cal = sincronizarCalendario(150);
+    registrar(u, 'Compartir calendario', (r.nuevos || []).length + ' persona(s) nueva(s)');
+    return { nuevos: r.nuevos || [], yaTenian: r.yaTenian || 0, eventos: cal.sincronizados, enlace: enlaceCalendario() };
   };
 
   A.bitacora = function (u, d) {
@@ -675,7 +821,8 @@ function crearNucleo(store, efectos) {
         r.resumen++;
       });
     }
-    r.calendario = sincronizarCalendario(60);
+    if (String(cfg.GENERACION_AUTOMATICA || 'SI').toUpperCase() !== 'NO') r.generados = generarHorizonte(store.todos('Obligaciones'), null);
+    r.calendario = sincronizarCalendario(120);
     r.compartido = compartirCalendario();
     registrar(null, 'Tarea diaria', JSON.stringify(r));
     return r;
@@ -713,7 +860,7 @@ function crearNucleo(store, efectos) {
 
   return {
     ejecutar: ejecutar, acciones: A, tareaDiaria: tareaDiaria, instalar: instalar, config: config,
-    usuario: usuario, sincronizarCalendario: sincronizarCalendario, recalcularFechas: recalcularFechas
+    usuario: usuario, sincronizarCalendario: sincronizarCalendario, recalcularFechas: recalcularFechas, compartirCalendario: compartirCalendario, generarHorizonte: generarHorizonte
   };
 }
 

@@ -8,6 +8,7 @@ function onOpen() {
     .addSeparator()
     .addItem('Ejecutar tarea diaria ahora', 'tareaDiaria')
     .addItem('Sincronizar calendario', 'menuSincronizar')
+    .addItem('Compartir calendario con el equipo', 'menuCompartir')
     .addItem('Configurar inicio con Google (opcional)…', 'menuClienteGoogle')
     .addItem('Revisar instalación', 'revisarInstalacion')
     .addToUi();
@@ -94,6 +95,17 @@ function menuGenerar() {
 function menuSincronizar() {
   var r = nucleo_().sincronizarCalendario(80);
   SpreadsheetApp.getUi().alert('Eventos sincronizados: ' + r.sincronizados + (r.errores ? ' · errores: ' + r.errores : '') + '\nSi faltan, vuelve a ejecutar (se procesan por lotes).');
+}
+
+function menuCompartir() {
+  var ui = SpreadsheetApp.getUi();
+  var n = nucleo_();
+  var r = n.compartirCalendario();
+  if (!r) return ui.alert('El calendario está en modo Invitación (hoja Config → CALENDARIO_MODO).');
+  if (r.error) return ui.alert('No se pudo compartir: ' + r.error + '\n\nRevisa que appsscript.json tenga el servicio avanzado "Calendar" (Servicios → + → Google Calendar API).');
+  var s = n.sincronizarCalendario(150);
+  ui.alert('Calendario compartido.\n\nPersonas nuevas: ' + (r.nuevos || []).length + (r.nuevos && r.nuevos.length ? ' (' + r.nuevos.join(', ') + ', se les envió el enlace para agregarlo)' : '') +
+    '\nYa lo tenían: ' + (r.yaTenian || 0) + '\nEventos sincronizados: ' + s.sincronizados + (s.errores ? ' · errores: ' + s.errores : ''));
 }
 
 function menuClienteGoogle() {
