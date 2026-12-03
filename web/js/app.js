@@ -79,6 +79,13 @@
     if (String(p.CALENDARIO_MODO || '').toUpperCase() !== 'COMPARTIDO' || !p.CALENDARIO_ID) return '';
     return 'https://calendar.google.com/calendar/u/0/r?cid=' + encodeURIComponent(p.CALENDARIO_ID);
   }
+  function bannerCalendario() {
+    if (!enlaceCalendario() || leerPref('calOk')) return '';
+    return '<div class="aviso-info" id="avcal">' + ico('calendario') + '<span style="flex:1">Agrega el calendario <b>Vencimientos fiscales</b> a tu Google Calendar: verás todas las fechas y recibirás la notificación en tu computadora.</span><a class="btn primario chico" href="' + h(enlaceCalendario()) + '" target="_blank" rel="noopener">Agregar</a><button class="btn enlace" id="calok">Ya lo agregué</button></div>';
+  }
+  function enlazarBannerCalendario(c) {
+    if ($('#calok', c)) $('#calok', c).onclick = function () { guardarPref('calOk', '1'); $('#avcal').remove(); };
+  }
   function vacio(titulo, texto, icono) { return '<div class="vacio"><span class="ico-vacio">' + ico(icono || 'check', 26) + '</span><b>' + titulo + '</b>' + (texto ? '<span>' + texto + '</span>' : '') + '</div>'; }
   function ejecutores() { return (S.datos.usuarios || []).filter(function (u) { return u.activo !== false && R.puede(Object.assign({ activo: true }, u), 'EJECUTAR'); }); }
   function opcionesUsuarios(sel, vacio) {
@@ -431,7 +438,7 @@
     }).filter(function (x) { return x.total || x.pct != null; }).sort(function (a, b) { return b.atr - a.atr || b.total - a.total; });
     var maxCarga = Math.max.apply(null, equipo.map(function (x) { return x.total; }).concat([1]));
 
-    c.innerHTML = '<section class="heroe mb"><div><h1>' + saludoHora() + ', ' + h(primerNombre(u.email) || u.nombre) + '.</h1><p>' + (ind.pctATiempo == null ? 'Aún no hay vencimientos cumplidos este año.' : 'El área lleva <b style="color:#fff">' + Math.round(ind.pctATiempo) + '% de obligaciones presentadas a tiempo</b> en ' + anio + '. ') + frase + '</p>' + nivel +
+    c.innerHTML = bannerCalendario() + '<section class="heroe mb"><div><h1>' + saludoHora() + ', ' + h(primerNombre(u.email) || u.nombre) + '.</h1><p>' + (ind.pctATiempo == null ? 'Aún no hay vencimientos cumplidos este año.' : 'El área lleva <b style="color:#fff">' + Math.round(ind.pctATiempo) + '% de obligaciones presentadas a tiempo</b> en ' + anio + '. ') + frase + '</p>' + nivel +
       '<div class="mini"><span><b>' + mesListas + '/' + delMes.length + '</b>cumplidas este mes</span><span><b>' + rev.length + '</b>por revisar</span><span><b>' + (ind.anticipacionPromedio == null ? '—' : ind.anticipacionPromedio) + '</b>días de anticipación promedio</span></div>' +
       '<div class="acc">' + (vencidas.length ? '<button class="btn primario" data-f="VENCIDA">' + ico('alerta', 16) + 'Ver lo vencido</button>' : '') + '<button class="btn" data-ir="indicadores">' + ico('grafica', 16) + 'Indicadores</button><button class="btn" data-ir="calendario">' + ico('calendario', 16) + 'Calendario</button></div></div>' +
       anillo(ind.pctATiempo, false, 'a tiempo · ' + anio) + '</section>' +
@@ -470,7 +477,7 @@
           '<span class="cuenta ' + (x.pct == null ? '' : x.pct >= 90 ? 'verde' : x.pct >= 75 ? 'ambar' : 'rojo') + '" title="% a tiempo en el año">' + (x.pct == null ? '—' : Math.round(x.pct) + '%') + '</span></div>';
       }).join('') : vacio('Sin tareas asignadas', '', 'equipo')) + '</div>';
 
-    enlazarFilas(c);
+    enlazarFilas(c); enlazarBannerCalendario(c);
     $$('.punto[data-id]', c).forEach(function (b) { b.onclick = function () { detalle(b.dataset.id); }; });
     $$('[data-f]', c).forEach(function (b) { b.onclick = function () { S.filtros = { anio: '', mes: '', inst: '', resp: '', estado: b.dataset.f, q: '' }; ir('vencimientos'); }; });
     $$('[data-ir]', c).forEach(function (b) { if (b.id !== 'kr') b.onclick = function () { ir(b.dataset.ir); }; });
@@ -494,7 +501,7 @@
     var dl = R.delegacionesActivas(S.datos.delegaciones, yo(), t);
     var cubro = S.datos.delegaciones.filter(function (d) { return R.mismo(d.a, yo()) && d.desde <= t && t <= d.hasta; });
     c.innerHTML = '<section class="saludo"><div><h1>' + saludoHora() + ', ' + h(primerNombre(u.email) || u.nombre) + '</h1><p>' + frase + '</p></div>' + anillo(delMes.length ? Math.round(100 * listas / delMes.length) : null, true, listas + ' de ' + delMes.length + ' del mes', true) + '</section>' +
-      (enlaceCalendario() && !leerPref('calOk') ? '<div class="aviso-info" id="avcal">' + ico('calendario') + '<span style="flex:1">Agrega el calendario <b>Vencimientos fiscales</b> a tu Google Calendar para ver las fechas y recibir notificaciones en tu computadora.</span><a class="btn primario chico" href="' + h(enlaceCalendario()) + '" target="_blank" rel="noopener">Agregar</a><button class="btn enlace" id="calok">Ya lo agregué</button></div>' : '') +
+      bannerCalendario() +
       (dl.length ? '<div class="aviso-info">' + ico('equipo') + '<span>' + h(nombre(dl[0].a)) + ' cubre tus tareas hasta el ' + h(R.formatoCorto(dl[0].hasta)) + '.</span></div>' : '') +
       (cubro.length ? '<div class="aviso-info">' + ico('equipo') + '<span>Estás cubriendo a ' + cubro.map(function (d) { return h(nombre(d.de)) + ' (hasta el ' + h(R.formatoCorto(d.hasta)) + ')'; }).join(', ') + '.</span></div>' : '') +
       (prox ? (function () {
@@ -507,7 +514,7 @@
       '<div class="seccion-t"><h3>Tus próximas tareas</h3><button class="btn enlace mas" data-ir="tareas" style="margin-left:auto">Ver todas ' + ico('flecha', 14) + '</button></div>' +
       (mias.length > 1 ? '<div class="tareas-lista">' + mias.slice(1, 7).map(tarjetaTarea).join('') + '</div>' : '<div class="tarjeta">' + vacio(mias.length ? 'Solo tienes la tarea de arriba' : '¡Todo al día!', 'Te avisaremos por correo y en tu calendario antes de cada fecha.', 'escudo') + '</div>');
     enlazarFilas(c); enlazarRapidas(c);
-    if ($('#calok', c)) $('#calok', c).onclick = function () { guardarPref('calOk', '1'); $('#avcal').remove(); };
+    enlazarBannerCalendario(c);
     $$('[data-abrir]', c).forEach(function (b) { b.onclick = function () { detalle(b.dataset.abrir); }; });
     $$('[data-ir]', c).forEach(function (b) { b.onclick = function () { ir(b.dataset.ir); }; });
   }
@@ -627,19 +634,27 @@
   VISTAS_PINTAR.obligaciones = function (c, acc) {
     var editar = puede('EDITAR_OBLIGACIONES');
     if (editar) acc.innerHTML = '<button class="btn" id="gen">' + ico('calendario', 16) + '<span class="txt">Generar año</span></button><button class="btn primario" id="nob">' + ico('mas', 16) + '<span class="txt">Obligación</span></button>';
-    var lista = S.datos.obligaciones.slice().sort(function (a, b) { return (a.institucionId + a.nombre) < (b.institucionId + b.nombre) ? -1 : 1; });
+    var filtroOb = S.filtros.obEstado || 'ACTIVAS';
+    var cuenta = { ACTIVAS: 0, INACTIVAS: 0, ELIMINADAS: 0 };
+    S.datos.obligaciones.forEach(function (o) { cuenta[R.esVerdadero(o.eliminada) ? 'ELIMINADAS' : R.esVerdadero(o.activa) ? 'ACTIVAS' : 'INACTIVAS']++; });
+    var lista = S.datos.obligaciones.filter(function (o) {
+      var el = R.esVerdadero(o.eliminada), ac = R.esVerdadero(o.activa);
+      return filtroOb === 'TODAS' ? !el : filtroOb === 'ELIMINADAS' ? el : filtroOb === 'INACTIVAS' ? !el && !ac : !el && ac;
+    }).sort(function (a, b) { return (a.institucionId + a.nombre) < (b.institucionId + b.nombre) ? -1 : 1; });
     function exige(o) { var x = String(o.comprobante || '').toUpperCase(); return x === 'SI' ? true : x === 'NO' ? false : R.esVerdadero(inst(o.institucionId).comprobanteObligatorio) || R.esVerdadero((S.datos.parametros || {}).COMPROBANTE_OBLIGATORIO); }
     c.innerHTML = '<div class="aviso-info">' + ico('bandera') + '<span>Una <b>obligación</b> es algo que se presenta de forma periódica (por ejemplo, el IVA). A partir de ella la app crea cada <b>vencimiento</b>: la fecha concreta de cada periodo.</span></div>' +
-      '<div class="tarjeta mb"><header><h3>' + lista.length + ' obligaciones</h3><span class="muted peq mas">Las marcadas “Verificar” deben confirmarse con el contador.</span></header>' +
+      '<div class="tarjeta mb"><header><div class="pildoras">' + [['ACTIVAS', 'Activas'], ['INACTIVAS', 'Inactivas'], ['TODAS', 'Activas e inactivas'], ['ELIMINADAS', 'Eliminadas']].map(function (p) {
+        return '<button class="pildora' + (filtroOb === p[0] ? ' activa' : '') + '" data-obest="' + p[0] + '">' + p[1] + (p[0] === 'TODAS' ? '' : ' · ' + cuenta[p[0]]) + '</button>';
+      }).join('') + '</div><span class="muted peq mas">Toca una obligación para ver su historial.</span></header>' +
       (lista.length ? '<div class="envoltura-tabla"><table class="tabla"><thead><tr><th>Obligación</th><th>Institución</th><th>Cuándo vence</th><th>Comprobante</th><th>Responsable / suplente</th><th></th></tr></thead><tbody>' +
         lista.map(function (o) {
           var i = inst(o.institucionId);
           return '<tr class="clic" data-ob="' + h(o.id) + '"' + (R.esVerdadero(o.activa) ? '' : ' style="opacity:.55"') + '><td class="t-ob"><b>' + h((o.formulario ? o.formulario + ' · ' : '') + o.nombre) + '</b><span>' +
-            (R.esVerdadero(o.requiereRevision) ? '<span class="etiqueta rev">Revisión</span> ' : '') + (R.esVerdadero(o.implicaPago) ? '<span class="etiqueta pago">Pago</span> ' : '') + (R.esVerdadero(o.verificar) ? '<span class="etiqueta ver">Verificar</span> ' : '') + (R.esVerdadero(o.activa) ? '' : '<span class="etiqueta">Inactiva</span>') + '</span></td>' +
+            (R.esVerdadero(o.requiereRevision) ? '<span class="etiqueta rev">Revisión</span> ' : '') + (R.esVerdadero(o.implicaPago) ? '<span class="etiqueta pago">Pago</span> ' : '') + (R.esVerdadero(o.verificar) ? '<span class="etiqueta ver">Verificar</span> ' : '') + (R.esVerdadero(o.eliminada) ? '<span class="etiqueta" style="background:var(--rojo-suave);color:var(--rojo-osc)">Eliminada</span>' : R.esVerdadero(o.activa) ? '' : '<span class="etiqueta">Inactiva</span>') + '</span></td>' +
             '<td>' + h(i.sigla || i.nombre || '—') + '</td><td><b style="font-weight:600">' + h(R.describirRegla(o)) + '</b><div class="muted peq">' + h(o.regla === 'FECHAS' || o.regla === 'UNICA' ? '' : (R.PERIODICIDADES[o.periodicidad] || {}).nombre || '') + '</div></td>' +
             '<td>' + (exige(o) ? '<span class="cuenta verde">' + ico('check', 13) + 'Obligatorio</span>' : '<span class="muted peq">Opcional</span>') + '</td>' +
-            '<td><div class="persona">' + avatar(o.responsable, true) + '<span>' + h(nombre(o.responsable)) + (o.suplente ? '<small>Suplente: ' + h(nombre(o.suplente)) + '</small>' : '<small style="color:var(--ambar)">Sin suplente</small>') + '</span></div></td><td>' + (editar ? '<button class="btn chico">Editar</button>' : '') + '</td></tr>';
-        }).join('') + '</tbody></table></div>' : vacio('Aún no hay obligaciones', 'Crea la primera o usa la carga masiva.', 'bandera')) + '</div>' +
+            '<td><div class="persona">' + avatar(o.responsable, true) + '<span>' + h(nombre(o.responsable)) + (o.suplente ? '<small>Suplente: ' + h(nombre(o.suplente)) + '</small>' : '<small style="color:var(--ambar)">Sin suplente</small>') + '</span></div></td><td style="white-space:nowrap"><button class="btn chico" data-hist="' + h(o.id) + '">' + ico('reloj', 14) + 'Historial</button>' + (editar && !R.esVerdadero(o.eliminada) ? ' <button class="btn chico" data-edit="' + h(o.id) + '">Editar</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : vacio(filtroOb === 'ELIMINADAS' ? 'No hay obligaciones eliminadas' : 'No hay obligaciones aquí', filtroOb === 'ELIMINADAS' ? 'Cuando elimines una obligación que ya tuvo presentaciones, su historial quedará aquí.' : 'Crea una o usa la carga masiva.', 'bandera')) + '</div>' +
       '<div class="tarjeta"><header><h3>Instituciones</h3><span class="muted peq">Define aquí cuáles exigen comprobante.</span>' + (editar ? '<button class="btn chico mas" id="ninst">' + ico('mas', 14) + 'Institución</button>' : '') + '</header>' +
       '<div class="envoltura-tabla"><table class="tabla"><thead><tr><th>Institución</th><th>Exige comprobante</th><th>Obligaciones</th><th>Portal</th><th></th></tr></thead><tbody>' +
       S.datos.instituciones.map(function (i) {
@@ -648,7 +663,9 @@
           (editar ? '<label class="check"><input type="checkbox" data-comp="' + h(i.id) + '"' + (R.esVerdadero(i.comprobanteObligatorio) ? ' checked' : '') + '> ' + (R.esVerdadero(i.comprobanteObligatorio) ? 'Sí' : 'No') + '</label>' : (R.esVerdadero(i.comprobanteObligatorio) ? 'Sí' : 'No')) +
           '</td><td class="num">' + n + '</td><td>' + (i.portal ? '<a href="' + h(i.portal) + '" target="_blank" rel="noopener">Abrir</a>' : '<span class="muted">—</span>') + '</td><td>' + (editar ? '<button class="btn chico" data-inst="' + h(i.id) + '">Editar</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div></div>';
-    $$('tr[data-ob]', c).forEach(function (tr) { tr.onclick = function () { if (editar) modalObligacion(tr.dataset.ob); else verObligacion(tr.dataset.ob); }; });
+    $$('tr[data-ob]', c).forEach(function (tr) { tr.onclick = function (e) { if (e.target.closest('[data-edit]')) return; historialObligacion(tr.dataset.ob); }; });
+    $$('[data-edit]', c).forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); modalObligacion(b.dataset.edit); }; });
+    $$('[data-obest]', c).forEach(function (b) { b.onclick = function () { S.filtros.obEstado = b.dataset.obest; pintar(); }; });
     $$('[data-inst]', c).forEach(function (b) { b.onclick = function () { modalInstitucion(b.dataset.inst); }; });
     $$('[data-comp]', c).forEach(function (cb) {
       cb.onchange = function () {
@@ -658,6 +675,69 @@
     });
     if (editar) { $('#nob').onclick = function () { modalObligacion(); }; $('#gen').onclick = modalGenerar; $('#ninst').onclick = function () { modalInstitucion(); }; }
   };
+
+  function eliminarObligacion(id) {
+    var o = ob(id);
+    llamar('previaEliminarObligacion', { id: id }).then(function (p) {
+      var v = modal('Eliminar “' + h(o.nombre) + '”', '<div class="aviso-demo">Esta acción no se puede deshacer para las fechas futuras.</div><ul>' +
+        '<li><b>' + p.futuras + '</b> fecha(s) futura(s) sin trabajar se borran, junto con sus eventos del calendario.</li>' +
+        (p.enCurso ? '<li><b>' + p.enCurso + '</b> en curso o vencida(s) sin presentar quedan <b>anuladas</b>.</li>' : '') +
+        (p.cerradas ? '<li><b>' + p.cerradas + '</b> ya presentada(s) se conservan: la obligación queda en <b>Eliminadas</b> con su historial y comprobantes, y se puede restaurar.</li>' : '<li>No tiene presentaciones: se borra por completo.</li>') +
+        '</ul><div class="campo"><label for="mot">Motivo (queda en el historial)</label><textarea id="mot" rows="2" placeholder="Ej.: la empresa dejó de estar obligada desde enero"></textarea></div>',
+        '<button class="btn" id="cx">Cancelar</button><button class="btn peligro" id="ok">Eliminar</button>');
+      $('#cx', v).onclick = cerrarModal;
+      $('#ok', v).onclick = function () {
+        var m = $('#mot', v).value.trim();
+        if (!m) { $('#mot', v).focus(); return toast('Escribe el motivo.', true); }
+        accion('eliminarObligacion', { id: id, motivo: m }, function (r) { cerrarModal(); return 'Obligación eliminada' + (r.conservada ? '; su historial quedó en “Eliminadas”' : ''); }).catch(function () {});
+      };
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  function historialObligacion(id) {
+    llamar('historialObligacion', { id: id }).then(function (r) {
+      var o = r.obligacion, i = inst(o.institucionId), ind = r.indicadores, t = r.hoy;
+      var el = R.esVerdadero(o.eliminada), editar = puede('EDITAR_OBLIGACIONES');
+      var abiertos = r.vencimientos.filter(function (v) { return !R.estaCerrado(v); }).length;
+      var filas = r.vencimientos.map(function (v) {
+        var at = R.aTiempo(v);
+        return '<tr><td>' + h(v.etiqueta) + '</td><td class="num" style="white-space:nowrap">' + h(R.formatoCorto(v.fechaVence)) + '</td><td>' + chip(Object.assign({}, v)) + '</td>' +
+          '<td class="num" style="white-space:nowrap">' + (v.presentadoEn ? h(R.formatoCorto(v.presentadoEn)) + (at === false ? ' <span class="cuenta ambar">tarde</span>' : at ? ' <span class="cuenta verde">a tiempo</span>' : '') : '<span class="muted">—</span>') + '</td>' +
+          '<td>' + h(nombre(v.presentadoPor || v.responsable)) + '</td><td>' + (v.tieneComprobante && (v.comprobanteUrl || puede('DESCARGAR_COMPROBANTES')) ? '<button class="btn chico" data-comp="' + h(v.id) + '" title="Descargar comprobante">' + ico('descargar', 14) + '</button>' : v.tieneComprobante ? ico('check', 14) : '') + '</td></tr>';
+      }).join('');
+      var cambios = r.cambios.map(function (b) {
+        return '<li><i></i><div><b>' + h(b.accion) + '</b> · ' + h(b.usuario === 'sistema' ? 'Sistema' : nombre(b.usuario)) + '<small>' + h(String(b.fecha).replace('T', ' ').slice(0, 16)) + '</small>' + (b.detalle ? '<div class="peq muted">' + h(b.detalle) + '</div>' : '') + '</div></li>';
+      }).join('');
+      var cuerpo = (el ? '<div class="aviso-demo"><b>Eliminada</b> el ' + h(String(o.eliminadaEn).slice(0, 10)) + ' por ' + h(nombre(o.eliminadaPor)) + '. Motivo: ' + h(o.motivoEliminacion || '—') + '</div>' : '') +
+        '<div class="explica mb">' + ico('reloj', 16) + ' <b>' + h(R.explicarObligacion(o)) + '</b><div class="peq">' + h(i.nombre || '') + ' · Responsable: ' + h(nombre(o.responsable)) + (o.suplente ? ' · Suplente: ' + h(nombre(o.suplente)) : '') + '</div></div>' +
+        '<div class="rejilla r-4 mb" style="gap:10px">' +
+        '<div class="tarjeta kpi verde" style="padding:12px 14px"><div class="etq">A tiempo</div><div class="valor" style="font-size:24px">' + (ind.pctATiempo == null ? '—' : Math.round(ind.pctATiempo) + '%') + '</div><div class="nota">' + ind.aTiempo + ' de ' + ind.total + '</div></div>' +
+        '<div class="tarjeta kpi ambar" style="padding:12px 14px"><div class="etq">Tarde</div><div class="valor" style="font-size:24px">' + ind.tarde + '</div></div>' +
+        '<div class="tarjeta kpi rojo" style="padding:12px 14px"><div class="etq">Vencidas</div><div class="valor" style="font-size:24px">' + ind.vencidas + '</div></div>' +
+        '<div class="tarjeta kpi" style="padding:12px 14px"><div class="etq">Pendientes</div><div class="valor" style="font-size:24px">' + abiertos + '</div></div></div>' +
+        '<div class="campo mb"><label>Vencimientos (' + r.vencimientos.length + ')</label>' + (filas ? '<div class="envoltura-tabla" style="max-height:340px;border:1px solid var(--linea);border-radius:12px"><table class="tabla"><thead><tr><th>Periodo</th><th>Vence</th><th>Estado</th><th>Presentada</th><th>Por</th><th></th></tr></thead><tbody>' + filas + '</tbody></table></div>' : '<div class="muted">Sin vencimientos.</div>') + '</div>' +
+        '<div class="campo"><label>Cambios registrados</label>' + (cambios ? '<ul class="linea-tiempo">' + cambios + '</ul>' : '<div class="muted peq">Sin cambios registrados (los cambios se registran desde esta versión).</div>') + '</div>';
+      var pie = '<button class="btn" id="hexp">' + ico('lista', 16) + 'Exportar CSV</button><span style="flex:1"></span>' +
+        (editar && el ? '<button class="btn primario" id="hrest">Restaurar</button>' : '') +
+        (editar && !el ? '<button class="btn peligro" id="hdel">Eliminar</button><button class="btn primario" id="hedit">Editar</button>' : '');
+      var m = modal('Historial · ' + h((o.formulario ? o.formulario + ' · ' : '') + o.nombre), cuerpo, pie, { lado: true, sub: h(i.sigla || i.nombre || '') });
+      $$('[data-comp]', m).forEach(function (b) { b.onclick = function () { bajarComprobante(b.dataset.comp); }; });
+      if ($('#hedit', m)) $('#hedit', m).onclick = function () { modalObligacion(id); };
+      if ($('#hdel', m)) $('#hdel', m).onclick = function () { eliminarObligacion(id); };
+      if ($('#hrest', m)) $('#hrest', m).onclick = function () {
+        confirmar('La obligación vuelve a la lista como inactiva. Para que genere fechas otra vez, edítala y márcala como activa.', function () {
+          accion('restaurarObligacion', { id: id }, 'Obligación restaurada (inactiva)').then(function () { S.filtros.obEstado = 'INACTIVAS'; pintar(); }).catch(function () {});
+        });
+      };
+      $('#hexp', m).onclick = function () {
+        var filasCsv = [['Periodo', 'Vence', 'Estado', 'Presentada el', 'A tiempo', 'Responsable', 'Presentada por', 'Comprobante']].concat(r.vencimientos.map(function (v) {
+          var at = R.aTiempo(v);
+          return [v.etiqueta, v.fechaVence, R.ESTADOS[R.estadoEfectivo(v, t)], v.presentadoEn || '', at === null ? '' : at ? 'Sí' : 'No', nombre(v.responsable), v.presentadoPor ? nombre(v.presentadoPor) : '', v.tieneComprobante ? 'Sí' : 'No'];
+        }));
+        descargar('historial-' + (o.formulario || o.nombre).replace(/[^\w-]+/g, '-') + '.csv', filasCsv.map(function (x) { return x.map(csvCelda).join(';'); }).join('\r\n'));
+      };
+    }).catch(function (e) { toast(e.message, true); });
+  }
 
   function verObligacion(id) {
     var o = ob(id), i = inst(o.institucionId);
@@ -693,8 +773,8 @@
       '<details open><summary class="muted">Qué va en cada columna</summary>' + tablaColumnas() + '<p class="peq muted">Si una obligación ya existe (mismo nombre y formulario) se actualiza en lugar de duplicarse. Las fechas pasadas no se generan.</p></details></div></div>' +
       '<div class="tarjeta"><header><h3>2. Sube el archivo</h3></header><div class="cuerpo"><label class="zona-archivo" id="zona"><input type="file" id="arch" accept=".csv,text/csv" hidden>' +
       '<b>Arrastra el CSV aquí o haz clic para elegirlo</b><div class="muted peq">Primero verás una vista previa; nada se guarda hasta que confirmes.</div></label>' +
-      '<div class="form mt"><div class="fila"><div class="campo"><label>Generar vencimientos del año</label><select id="anioImp"><option>' + anio + '</option><option>' + (anio + 1) + '</option></select></div>' +
-      '<label class="check" style="align-self:end"><input type="checkbox" id="genImp" checked> Generarlos al importar</label></div></div></div></div></div><div id="prev"></div>';
+      '<div class="form mt"><div class="fila"><input type="hidden" id="anioImp" value="' + anio + '">' +
+      '<label class="check" style="align-self:end"><input type="checkbox" id="genImp" checked> Crear sus fechas de los próximos 12 meses al importar</label></div></div></div></div></div><div id="prev"></div>';
     var filas = null;
     $('#pl').onclick = function () {
       var u = ejecutores(), r1 = (u[0] || {}).email || 'responsable@empresa.com', r2 = (u[1] || {}).email || '';
@@ -822,19 +902,26 @@
     var conf = puede('CONFIGURAR');
     var cfg = {}; S.datos.config.forEach(function (x) { cfg[x.clave] = x; });
     var campos = [['NOMBRE_EMPRESA', 'Nombre de la empresa'], ['URL_APP', 'Dirección de la app (para los correos)'], ['CORREO_REMITENTE', 'Los correos salen desde (alias)'], ['CALENDARIO_MODO', 'Calendario'], ['CORREO_RESPUESTA', 'Las respuestas a los avisos llegan a'], ['URL_MANUAL', 'Enlace a otro manual (opcional)'], ['DIAS_AVISO', 'Días de aviso al responsable'], ['ESCALAMIENTO', 'Escalamiento: coordinador, gerente de finanzas, gerente general'],
-      ['CALENDARIO_DIAS', 'Anticipación de la invitación de calendario (días)'], ['RESUMEN_SEMANAL', 'Resumen semanal los lunes'], ['COMPROBANTE_OBLIGATORIO', 'Exigir comprobante (valor general, para instituciones sin regla propia)']];
+      ['GENERACION_AUTOMATICA', 'Crear solas las fechas de los próximos 12 meses'], ['CALENDARIO_DIAS', 'Anticipación de la invitación (solo modo Invitación)'], ['RESUMEN_SEMANAL', 'Resumen semanal los lunes'], ['COMPROBANTE_OBLIGATORIO', 'Exigir comprobante (valor general, para instituciones sin regla propia)']];
     c.innerHTML = (conf ? '<div class="rejilla r-2 mb"><div class="tarjeta"><header><h3>Parámetros</h3></header><div class="cuerpo"><form class="form" id="fc">' +
       campos.map(function (x) {
         var v = cfg[x[0]] ? cfg[x[0]].valor : '', d = cfg[x[0]] ? cfg[x[0]].descripcion : '';
-        var input = x[0] === 'CALENDARIO_MODO' ? '<select name="CALENDARIO_MODO"><option value="COMPARTIDO"' + (v !== 'INVITACION' ? ' selected' : '') + '>Compartido: cada persona agrega el calendario “Vencimientos fiscales”</option><option value="INVITACION"' + (v === 'INVITACION' ? ' selected' : '') + '>Invitación al responsable y suplente</option></select>' : (x[0] === 'RESUMEN_SEMANAL' || x[0] === 'COMPROBANTE_OBLIGATORIO') ? '<select name="' + x[0] + '"><option' + (v === 'SI' ? ' selected' : '') + '>SI</option><option' + (v !== 'SI' ? ' selected' : '') + '>NO</option></select>' : '<input name="' + x[0] + '" value="' + h(v) + '">';
+        var input = x[0] === 'GENERACION_AUTOMATICA' ? '<select name="GENERACION_AUTOMATICA"><option' + (v !== 'NO' ? ' selected' : '') + '>SI</option><option' + (v === 'NO' ? ' selected' : '') + '>NO</option></select>' : x[0] === 'CALENDARIO_MODO' ? '<select name="CALENDARIO_MODO"><option value="COMPARTIDO"' + (v !== 'INVITACION' ? ' selected' : '') + '>Compartido: cada persona agrega el calendario “Vencimientos fiscales”</option><option value="INVITACION"' + (v === 'INVITACION' ? ' selected' : '') + '>Invitación al responsable y suplente</option></select>' : (x[0] === 'RESUMEN_SEMANAL' || x[0] === 'COMPROBANTE_OBLIGATORIO') ? '<select name="' + x[0] + '"><option' + (v === 'SI' ? ' selected' : '') + '>SI</option><option' + (v !== 'SI' ? ' selected' : '') + '>NO</option></select>' : '<input name="' + x[0] + '" value="' + h(v) + '">';
         return '<div class="campo"><label>' + x[1] + '</label>' + input + '<span class="ayuda">' + h(d) + '</span></div>';
-      }).join('') + '<div><button class="btn primario">Guardar</button> <button type="button" class="btn" id="pc">Enviarme un correo de prueba</button></div></form></div></div>' +
+      }).join('') + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primario">Guardar</button><button type="button" class="btn" id="pc">Enviarme un correo de prueba</button><button type="button" class="btn" id="pcal">' + ico('calendario', 16) + 'Compartir calendario con el equipo</button></div></form></div></div>' +
       '<div class="tarjeta"><header><h3>Feriados y asuetos</h3><button class="btn chico mas" id="nf">+ Agregar</button></header><div class="envoltura-tabla" style="max-height:520px"><table class="tabla"><tbody>' +
       S.datos.feriados.map(function (f) { return '<tr><td class="num" style="white-space:nowrap">' + h(R.formatoCorto(f.fecha)) + '</td><td>' + h(f.motivo) + '</td><td><button class="btn chico peligro" data-f="' + h(f.fecha) + '">Quitar</button></td></tr>'; }).join('') +
       '</tbody></table></div><div class="cuerpo muted peq">Al agregar o quitar un feriado se recalculan las fechas abiertas de ese año.</div></div></div>' : '') +
       (puede('VER_BITACORA') ? '<div class="tarjeta"><header><h3>Bitácora</h3><button class="btn chico mas" id="vb">Cargar</button></header><div id="bit"><div class="vacio">Pulsa “Cargar” para ver los últimos movimientos.</div></div></div>' : '');
     if (conf) {
       $('#fc').onsubmit = function (e) { e.preventDefault(); accion('guardarConfig', { valores: valores(this) }, 'Configuración guardada').catch(function () {}); };
+      $('#pcal').onclick = function () {
+        llamar('compartirCalendario').then(function (r) {
+          var v = modal('Calendario compartido', '<p>Personas nuevas: <b>' + r.nuevos.length + '</b>' + (r.nuevos.length ? ' (' + r.nuevos.map(h).join(', ') + '). Cada una recibió un correo con el botón para agregarlo.' : '.') + '</p><p>Ya lo tenían: <b>' + r.yaTenian + '</b> · Eventos sincronizados ahora: <b>' + r.eventos + '</b></p>' +
+            '<p class="muted">Cada persona debe pulsar <b>Agregar</b> una sola vez (en el correo o en el aviso de Inicio). Enlace para compartir:</p><div class="notas" style="user-select:all">' + h(r.enlace) + '</div>', '<button class="btn primario" id="cx">Listo</button>');
+          $('#cx', v).onclick = cerrarModal;
+        }).catch(function (e) { toast(e.message, true); });
+      };
       $('#pc').onclick = function () { llamar('probarCorreo').then(function () { toast('Correo enviado a ' + yo()); }).catch(function (e) { toast(e.message, true); }); };
       $('#nf').onclick = function () {
         var v = modal('Agregar feriado', '<form class="form" id="ff"><div class="campo"><label>Fecha</label><input type="date" name="fecha" required></div><div class="campo"><label>Motivo</label><input name="motivo" placeholder="Asueto"></div></form>', '<button class="btn" id="cx">Cancelar</button><button class="btn primario" id="ok">Guardar</button>');
@@ -879,13 +966,16 @@
       ['Comprobante', 'La constancia de presentación (PDF o imagen). Se guarda en Drive. Puede ser obligatorio según la institución.'],
       ['Escalamiento', 'Aviso automático a la jefatura cuando una tarea se acerca al vencimiento o vence sin presentarse.'],
       ['Verificar', 'Marca del catálogo inicial: el plazo debe confirmarse con el contador antes de confiar en él.'],
-      ['Activa / inactiva', 'Una obligación inactiva deja de crear fechas nuevas; las ya creadas se conservan.']
+      ['Activa / inactiva', 'Una obligación inactiva deja de crear fechas y se quitan las futuras que aún no se trabajaron; lo presentado se conserva.'],
+      ['Eliminada', 'Obligación retirada. Si ya tuvo presentaciones, queda en la pestaña “Eliminadas” con su historial y se puede restaurar.']
     ];
     var pasos = [
       ['Marcar una tarea como presentada', ['Abre la tarea desde Inicio, Mis tareas o el Calendario.', 'Pulsa “Marcar presentada”.', 'Revisa la fecha de presentación y adjunta la constancia (PDF o foto). Si la institución lo exige, no podrás confirmar sin ella.', 'Confirma. Los avisos se detienen y el evento del calendario queda con ✔.']],
       ['Revisar y aprobar el trabajo de otro', ['En Inicio verás “Por revisar y aprobar”.', 'Abre la tarea, revisa los documentos y pulsa “Aprobar revisión”.', 'Si algo falta, usa “Devolver” y escribe el motivo: le llega un correo a quien la preparó.']],
       ['Cubrir vacaciones o ausencias', ['Ve a Equipo y roles → “+ Delegación”.', 'Elige quién te cubre y el rango de fechas.', 'Durante ese rango esa persona recibe tus avisos y puede ejecutar tus tareas. Al terminar, todo vuelve solo.']],
       ['Crear una obligación nueva', ['Ve a Obligaciones → “+ Obligación”.', 'Escribe qué es y ante qué institución.', 'Elige cuándo vence; la app te muestra la frase y la próxima fecha para que confirmes que está bien.', 'Asigna responsable y suplente y guarda. Si marcas “Crear ya sus vencimientos”, aparecen en el calendario.']],
+      ['Ver el historial de una obligación', ['Ve a Obligaciones y toca la obligación o su botón “Historial”.', 'Verás su % a tiempo, todos sus vencimientos con quién y cuándo se presentaron, los comprobantes y los cambios (quién la creó y qué se editó).', '“Exportar CSV” descarga ese historial.']],
+      ['Eliminar una obligación', ['Abre su historial o “Editar” y pulsa “Eliminar”.', 'La app te muestra qué pasará y pide el motivo: las fechas futuras se borran; si ya tuvo presentaciones se conserva en “Eliminadas” con su historial y se puede restaurar.', 'Para solo pausarla, desmárcala como “Activa”.']],
       ['Exigir comprobante para una institución', ['Ve a Obligaciones → tabla “Instituciones”.', 'Marca “Exige comprobante” en la institución.', 'Si una obligación de esa institución no lo necesita, ábrela y elige “No exigir” en “Comprobante al marcar presentada”.']],
       ['Cargar muchas obligaciones a la vez', ['Ve a Carga masiva y descarga la plantilla.', 'Llénala en Excel (una fila por obligación) y guárdala como CSV.', 'Súbela: verás una vista previa con los errores de cada fila. Solo se importan las filas correctas.']],
       ['Descargar comprobantes para auditoría', ['Ve a Vencimientos y filtra por “Presentadas”, año, mes o institución.', 'Pulsa “Comprobantes (ZIP)”. Se descarga un archivo con las constancias ordenadas por institución (hasta 80 por descarga).', 'Para uno solo, abre la tarea y pulsa “Descargar comprobante”.']]
@@ -1061,7 +1151,7 @@
   // ---------------------------------------------------------------------------
   function modalGenerar() {
     var a = +hoy().slice(0, 4);
-    var v = modal('Generar vencimientos', '<p>Crea los vencimientos de todas las obligaciones activas cuya fecha límite cae en el año elegido. Los que ya existen no se duplican y las fechas pasadas se omiten.</p>' +
+    var v = modal('Generar vencimientos', '<p>La app ya crea sola las fechas de los próximos 12 meses de cada obligación activa, todos los días. Usa esto solo para crear un año completo por adelantado. Los que ya existen no se duplican y las fechas pasadas se omiten.</p>' +
       '<div class="campo"><label>Año</label><select id="ga"><option>' + a + '</option><option>' + (a + 1) + '</option><option>' + (a - 1) + '</option></select></div>' +
       '<label class="check mt"><input type="checkbox" id="gp"> Incluir fechas que ya pasaron (solo para registrar historial)</label>' +
       '<p class="muted peq">Antes de generar un año nuevo revisa que los feriados de ese año estén cargados en Configuración.</p>', '<button class="btn" id="cx">Cancelar</button><button class="btn primario" id="ok">Generar</button>');
@@ -1120,10 +1210,11 @@
       '<label class="check"><input type="checkbox" name="activa"' + (R.esVerdadero(o.activa) ? ' checked' : '') + '> Activa <span class="muted peq">— si la desactivas deja de generar fechas nuevas</span></label>' +
       '<div class="campo"><label for="o-no">Notas <span class="muted">(opcional)</span></label><textarea id="o-no" name="notas" rows="2" placeholder="Instrucciones, enlaces o documentos que se necesitan">' + h(o.notas) + '</textarea></div>' +
       (id ? '<label class="check"><input type="checkbox" name="aplicarPendientes" checked> Aplicar estos cambios a los vencimientos pendientes ya creados</label>'
-        : '<label class="check"><input type="checkbox" name="generar" checked> Crear ya sus vencimientos de ' + hoy().slice(0, 4) + '</label>') +
+        : '<label class="check"><input type="checkbox" name="generar" checked> Crear ya sus fechas de los próximos 12 meses</label>') +
       '</form>',
-      '<button class="btn" id="cx">Cancelar</button><button class="btn primario" id="ok">' + ico('check', 16) + 'Guardar</button>', { ancho: true });
+      (id ? '<button class="btn peligro" id="del">Eliminar obligación</button><span style="flex:1"></span>' : '') + '<button class="btn" id="cx">Cancelar</button><button class="btn primario" id="ok">' + ico('check', 16) + 'Guardar</button>', { ancho: true });
     var f = $('#fo', v);
+    if ($('#del', v)) $('#del', v).onclick = function () { eliminarObligacion(id); };
     function leer() {
       var d = valores(f);
       d.regla = ($('input[name=regla]:checked', f) || {}).value || 'HABILES';
@@ -1152,7 +1243,7 @@
       var d = leer();
       if (d.regla === 'FECHAS') d.parametro = d.parametro.split(';').map(function (md) { var p = md.split('-'); return p[1] + '/' + p[0]; }).join(';');
       if (id) d.id = id;
-      accion('guardarObligacion', d, function (r) { cerrarModal(); return 'Obligación guardada' + (r.creados ? ' · ' + r.creados + ' vencimientos creados' : '') + (r.pendientesActualizados ? ' · ' + r.pendientesActualizados + ' pendientes actualizados' : ''); }).catch(function () {});
+      accion('guardarObligacion', d, function (r) { cerrarModal(); return 'Obligación guardada' + (r.recalculadas ? ' · fechas futuras recalculadas' : r.creados ? ' · ' + r.creados + ' fechas creadas' : '') + (r.pendientesActualizados ? ' · ' + r.pendientesActualizados + ' pendientes actualizados' : ''); }).catch(function () {});
     };
   }
 

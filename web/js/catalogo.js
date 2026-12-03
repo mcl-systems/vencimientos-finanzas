@@ -67,10 +67,11 @@ var Catalogo = (function () {
     ['CALENDARIO_MODO', 'COMPARTIDO', 'COMPARTIDO: las fechas van en un calendario "Vencimientos fiscales" que cada persona agrega a su Google Calendar, sin invitaciones a nombre de nadie. INVITACION: se envía invitación al responsable y suplente desde la cuenta dueña'],
     ['CORREO_RESPUESTA', '', 'Correo que recibe las respuestas a los avisos (por ejemplo, el de la coordinación). Vacío = la cuenta dueña del sistema'],
     ['URL_MANUAL', '', 'Opcional: enlace a otro manual. Vacío = el manual publicado con la app (manual.html)'],
+    ['GENERACION_AUTOMATICA', 'SI', 'Crear solas las fechas de los próximos 12 meses de cada obligación activa (SI/NO)'],
     ['DIAS_AVISO', '5,2,1,0', 'Días antes del vencimiento en que se envía correo al responsable y suplente'],
     ['ESCALAMIENTO', '1,0,-1', 'Días antes del vencimiento (sin presentar) en que se escala a: Coordinador, Gerente de Finanzas, Gerente General'],
     ['RESUMEN_SEMANAL', 'SI', 'Enviar cada lunes el resumen de la semana (SI/NO)'],
-    ['CALENDARIO_DIAS', '60', 'Con cuántos días de anticipación se crea el evento e invitación de calendario'],
+    ['CALENDARIO_DIAS', '60', 'Solo en modo Invitación: con cuántos días de anticipación se envía la invitación. En modo Compartido se publican los próximos 12 meses'],
     ['COMPROBANTE_OBLIGATORIO', 'NO', 'Valor general para instituciones sin regla propia: exigir comprobante al marcar Presentada (SI/NO). Cada institución u obligación puede definir el suyo'],
     ['CALENDARIO_ID', '', 'Lo llena la instalación: calendario "Vencimientos" de la cuenta dueña'],
     ['CARPETA_ID', '', 'Lo llena la instalación: carpeta de Drive para comprobantes']

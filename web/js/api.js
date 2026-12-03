@@ -4,7 +4,7 @@
  */
 var API = (function () {
   'use strict';
-  var CLAVE_TOKEN = 'venc.token', CLAVE_DEMO = 'venc.demo.v3', CLAVE_DEMO_USR = 'venc.demo.usuario';
+  var CLAVE_TOKEN = 'venc.token', CLAVE_DEMO = 'venc.demo.v5', CLAVE_DEMO_USR = 'venc.demo.usuario';
   var demo = !(window.CONFIG && window.CONFIG.API_URL);
 
   var respaldo = {}; // si el navegador no permite localStorage, se usa memoria
