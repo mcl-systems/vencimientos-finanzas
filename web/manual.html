@@ -300,15 +300,15 @@ figure.diagrama svg{width:100%;height:auto;display:block}
 </table></div>
 <ul>
 <li><strong>Los avisos se detienen</strong> al marcar la tarea como presentada o anulada.</li>
+<li><strong>Los días se cambian</strong> en <em>Configuración → Parámetros</em> (Días de aviso y Escalamiento).</li>
 <li><strong>Los correos</strong> llegan desde la dirección del sistema (por ejemplo, vencimientos@empresa.com). Si respondes, la respuesta le llega a la coordinación.</li>
 </ul>
 <h3 id="agregar-el-calendario-a-tu-google-calendar-una-sola-vez">Agregar el calendario a tu Google Calendar (una sola vez)</h3>
 <ol>
-<li>En la app, en <em>Inicio</em>, pulsa <em>Agregar</em> en el aviso del calendario (también está en <em>Ayuda y manual → Avisos</em>).</li>
+<li>Pulsa <em>Agregar a mi calendario</em> en el correo “Agrega el calendario de vencimientos fiscales”, o <em>Agregar</em> en el aviso de <em>Inicio</em> de la app.</li>
 <li>Google Calendar pregunta si quieres agregar “Vencimientos fiscales”: acepta.</li>
 <li>Para recibir la notificación en tu computadora: en Google Calendar, entra a ⚙️ <em>Configuración → Vencimientos fiscales → Notificaciones de eventos de todo el día</em> y elige <em>1 día antes a las 9:00</em>. Puedes agregar otra de <em>2 días antes</em>.</li>
-<li>Si no quieres ver todas las fechas del área, puedes ocultar el calendario; los correos te seguirán avisando de lo tuyo.
-- <strong>Los días se cambian</strong> en <em>Configuración → Parámetros</em> (Días de aviso y Escalamiento).</li>
+<li>Si no quieres ver todas las fechas del área, puedes ocultar el calendario; los correos te seguirán avisando de lo tuyo.</li>
 </ol>
 <h3 id="comprobantes">Comprobantes</h3>
 <ul>
@@ -334,8 +334,25 @@ figure.diagrama svg{width:100%;height:auto;display:block}
 <li>Escribe qué es y ante qué institución se presenta.</li>
 <li>Elige cuándo vence y completa el dato. Revisa la frase y la próxima fecha que muestra la app.</li>
 <li>Asigna responsable y suplente y define si exige comprobante.</li>
-<li>Guarda. Con <em>Crear ya sus vencimientos</em>, aparecen de inmediato en el calendario.</li>
+<li>Guarda. La app crea las fechas de los próximos 12 meses y las publica en el calendario. Cada día agrega el mes que entra, así que nunca hay que generarlas a mano.</li>
 </ol>
+<p><strong>Ver el historial de una obligación</strong></p>
+<ol>
+<li>Ve a <em>Obligaciones</em> y toca la obligación (o su botón <em>Historial</em>).</li>
+<li>Se abre un panel con su porcentaje a tiempo, todos sus vencimientos (pasados y futuros) con la fecha en que se presentó, quién lo hizo y el comprobante, y la lista de cambios: quién la creó, qué se editó y cuándo.</li>
+<li><em>Exportar CSV</em> descarga ese historial para auditoría.</li>
+</ol>
+<p><strong>Eliminar una obligación</strong></p>
+<ol>
+<li>Abre su historial (o <em>Editar</em>) y pulsa <em>Eliminar</em>.</li>
+<li>La app te muestra antes qué va a pasar y te pide el motivo:<ul>
+<li>las fechas futuras sin trabajar se borran, con sus eventos del calendario;</li>
+<li>las que estaban en curso o vencidas quedan anuladas;</li>
+<li>si ya tuvo presentaciones, la obligación no se borra: pasa a la pestaña <em>Eliminadas</em> con todo su historial y comprobantes, y se puede <em>Restaurar</em>. Si nunca se presentó, se borra por completo.</li>
+</ul>
+</li>
+</ol>
+<p>Si solo quieres pausarla, mejor desmárcala como <em>Activa</em>: deja de crear fechas y se quitan las futuras sin trabajar, pero sigue en la lista.</p>
 <p><strong>Cargar muchas obligaciones a la vez</strong></p>
 <ol>
 <li>Ve a <em>Carga masiva</em> y descarga la plantilla.</li>
@@ -343,10 +360,7 @@ figure.diagrama svg{width:100%;height:auto;display:block}
 <li>Súbela. Revisa la vista previa: solo se importan las filas sin errores.</li>
 </ol>
 <p><strong>Preparar el año siguiente</strong></p>
-<ol>
-<li>En <em>Configuración</em>, revisa los asuetos del año nuevo.</li>
-<li>En <em>Obligaciones</em>, pulsa <em>Generar año</em> y elige el año.</li>
-</ol>
+<p>En <em>Configuración</em>, revisa los asuetos del año nuevo cuando Hacienda publique su calendario. Las fechas se crean solas (siempre 12 meses hacia adelante) y se recalculan al cambiar un asueto.</p>
 <p><strong>Agregar a una persona</strong></p>
 <ol>
 <li>Ve a <em>Equipo y roles → + Usuario</em>.</li>
@@ -449,7 +463,7 @@ figure.diagrama svg{width:100%;height:auto;display:block}
 </tr>
 <tr>
 <td>Activa</td>
-<td>Si se desactiva, deja de crear fechas nuevas.</td>
+<td>Si se desactiva, deja de crear fechas y se quitan las futuras que aún no se trabajaron.</td>
 <td>Sí</td>
 </tr>
 <tr>
@@ -682,7 +696,9 @@ figure.diagrama svg{width:100%;height:auto;display:block}
 <h3 id="por-que-una-fecha-no-coincide-con-el-dia-que-dice-la-ley">¿Por qué una fecha no coincide con el día que dice la ley?</h3>
 <p>Si cae en fin de semana o asueto, la app la corre al siguiente día hábil. Revisa que los asuetos del año estén cargados en <em>Configuración</em>.</p>
 <h3 id="puedo-cambiar-una-fecha-ya-generada">¿Puedo cambiar una fecha ya generada?</h3>
-<p>Si el cambio es para todos los periodos, edita la obligación. Si es una excepción, crea un vencimiento puntual con <em>+ Vencimiento</em> y anula el anterior.</p>
+<p>Si el cambio es para todos los periodos, edita la obligación: las fechas futuras que aún no se trabajaron se recalculan solas con la regla nueva. Si es una excepción, crea un vencimiento puntual con <em>+ Vencimiento</em> y anula el anterior.</p>
+<h3 id="elimine-una-obligacion-por-error">Eliminé una obligación por error</h3>
+<p>Si ya tenía presentaciones, búscala en <em>Obligaciones → Eliminadas</em>, abre su historial y pulsa <em>Restaurar</em>. Queda inactiva: edítala y márcala como <em>Activa</em> para que vuelva a crear fechas.</p>
 <h3 id="no-me-deja-marcar-la-tarea-como-presentada">No me deja marcar la tarea como presentada</h3>
 <p>La institución u obligación exige comprobante. Adjunta la constancia en PDF o como foto.</p>
 <h3 id="deje-de-recibir-avisos-de-una-tarea">Dejé de recibir avisos de una tarea</h3>
