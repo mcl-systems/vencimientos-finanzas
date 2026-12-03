@@ -181,6 +181,10 @@ test('Apps Script: instalación, acceso por código, acciones y tarea diaria', (
   assert.match(a.post('probarCorreo', {}, tk).error || '', /no está agregado/);
   a.post('guardarConfig', { valores: { CORREO_REMITENTE: '' } }, tk);
 
+  // funciones que usa el menú de la hoja
+  for (const f of ['compartirCalendario', 'sincronizarCalendario', 'generarHorizonte', 'tareaDiaria', 'ejecutar', 'config']) assert.equal(typeof a.ctx.nucleo_()[f], 'function', f);
+  for (const f of ['onOpen', 'instalar', 'tareaDiaria', 'menuGenerar', 'menuSincronizar', 'menuCompartir', 'menuClienteGoogle', 'revisarInstalacion']) assert.equal(typeof a.ctx[f], 'function', f);
+
   // otra cuenta no puede reinstalar ni duplicar la tarea diaria
   assert.equal(a.props.PROPIETARIO, 'admin@empresa.com');
   a.g.Session.getEffectiveUser = () => ({ getEmail: () => 'otro@empresa.com' });

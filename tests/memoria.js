@@ -28,7 +28,7 @@ function crearEntorno(hoy = '2026-02-02') {
       calendario: {
         guardar: (e) => { const id = e.eventoId || 'EV' + (++n); eventos[id] = e; return id; },
         eliminar: (id) => { delete eventos[id]; },
-        compartir: (emails) => { ent.compartidoCon = emails.slice(); return { compartidos: emails.length }; }
+        compartir: (emails) => { const antes = ent.compartidoCon || []; ent.compartidoCon = emails.slice(); const nuevos = emails.filter((x) => !antes.includes(x)); return { compartidos: nuevos.length, nuevos }; }
       },
       drive: {
         guardar: (a, ruta) => { archivos.push({ a, ruta }); return { url: 'https://drive/' + ruta.join('/') + '/' + a.nombre, id: 'F' + archivos.length }; },
@@ -55,6 +55,7 @@ function entornoConEquipo(hoy) {
     ['audit@empresa.com', 'Auditoría', 'CONSULTA'],
     ['ga@empresa.com', 'Gerente Administrativo', 'GERENTE_ADMINISTRATIVO']
   ].forEach(([email, nombre, rol]) => e.nucleo.ejecutar('guardarUsuario', gf, { email, nombre, rol }));
+  e.nucleo.ejecutar('guardarConfig', gf, { valores: { GENERACION_AUTOMATICA: 'NO' } }); // las pruebas controlan qué se genera
   e.correos.length = 0;
   return e;
 }

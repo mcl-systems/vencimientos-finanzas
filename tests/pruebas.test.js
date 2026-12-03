@@ -346,3 +346,96 @@ test('calendario compartido: sin invitaciones y compartido con los usuarios acti
   assert.ok(!e.compartidoCon.includes('ana@empresa.com'));
   assert.throws(() => e.nucleo.ejecutar('guardarConfig', 'gf@empresa.com', { valores: { CALENDARIO_MODO: 'otro' } }), /INVITACION o COMPARTIDO/);
 });
+
+test('obligación recurrente: se crean los próximos 12 meses y la tarea diaria mantiene el horizonte', () => {
+  const e = entornoConEquipo('2026-12-02');
+  const r = e.nucleo.ejecutar('guardarObligacion', 'coord@empresa.com', {
+    nombre: 'Informe mensual', formulario: 'X-1', institucionId: 'BCR', periodicidad: 'MENSUAL', regla: 'HABILES', parametro: '5',
+    responsable: 'ana@empresa.com', suplente: 'luis@empresa.com', generar: true
+  });
+  const suyas = e.datos.Vencimientos.filter((v) => v.obligacionId === r.id).map((v) => v.fechaVence).sort();
+  assert.equal(suyas.length, 12); // dic 2026 a nov 2027
+  assert.equal(suyas[0].slice(0, 7), '2026-12');
+  assert.equal(suyas.at(-1).slice(0, 7), '2027-11');
+  // un mes después, la tarea diaria agrega el mes que entra en el horizonte
+  e.nucleo.ejecutar('guardarConfig', 'gf@empresa.com', { valores: { GENERACION_AUTOMATICA: 'SI' } });
+  e.hoy = '2027-01-04';
+  e.nucleo.tareaDiaria();
+  const despues = e.datos.Vencimientos.filter((v) => v.obligacionId === r.id).map((v) => v.fechaVence).sort();
+  assert.equal(despues.at(-1).slice(0, 7), '2027-12');
+  // y quedan todas en el calendario compartido, no solo 60 días
+  const conEvento = e.datos.Vencimientos.filter((v) => v.obligacionId === r.id && v.eventoId).length;
+  assert.equal(conEvento, despues.length);
+});
+
+test('al compartir el calendario, cada persona nueva recibe el enlace para agregarlo', () => {
+  const e = entornoConEquipo('2026-12-02');
+  e.nucleo.ejecutar('guardarConfig', 'gf@empresa.com', { valores: {} });
+  e.datos.Config.find((c) => c.clave === 'CALENDARIO_ID').valor = 'cal123@group.calendar.google.com';
+  e.compartidoCon = []; // como si el calendario aún no se hubiera compartido con nadie
+  e.correos.length = 0;
+  const r = e.nucleo.ejecutar('compartirCalendario', 'coord@empresa.com');
+  assert.ok(r.nuevos.includes('coord@empresa.com'));
+  const c = e.correos.find((m) => m.para[0] === 'coord@empresa.com' && /Agrega el calendario/.test(m.asunto));
+  assert.match(c.html, /calendar\.google\.com\/calendar\/u\/0\/r\?cid=cal123%40group/);
+  e.correos.length = 0;
+  e.nucleo.ejecutar('compartirCalendario', 'coord@empresa.com');
+  assert.equal(e.correos.filter((m) => /Agrega el calendario/.test(m.asunto)).length, 0); // no repite
+  assert.throws(() => e.nucleo.ejecutar('compartirCalendario', 'ana@empresa.com'), /permiso/);
+});
+
+test('eliminar obligación: borra fechas futuras y conserva el historial si ya hubo presentaciones', () => {
+  const e = entornoConEquipo('2026-02-06');
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026, incluirPasados: true });
+  const ene = e.datos.Vencimientos.find((x) => x.obligacionId === 'OB-F14' && x.periodo === '2026-01');
+  e.nucleo.ejecutar('cambiarEstado', 'gf@empresa.com', { id: ene.id, accion: 'PRESENTAR', comprobante: { nombre: 'a.pdf', mime: 'application/pdf', base64: 'QQ==' } });
+  const previa = e.nucleo.ejecutar('previaEliminarObligacion', 'coord@empresa.com', { id: 'OB-F14' });
+  assert.equal(previa.cerradas, 1);
+  assert.ok(previa.futuras >= 10);
+  assert.throws(() => e.nucleo.ejecutar('eliminarObligacion', 'coord@empresa.com', { id: 'OB-F14' }), /motivo/);
+  assert.throws(() => e.nucleo.ejecutar('eliminarObligacion', 'ana@empresa.com', { id: 'OB-F14', motivo: 'x' }), /permiso/);
+  const r = e.nucleo.ejecutar('eliminarObligacion', 'coord@empresa.com', { id: 'OB-F14', motivo: 'Ya no aplica a la empresa' });
+  assert.equal(r.conservada, true);
+  const restantes = e.datos.Vencimientos.filter((v) => v.obligacionId === 'OB-F14');
+  assert.ok(restantes.every((v) => v.estado === 'PRESENTADA' || v.estado === 'ANULADA'));
+  assert.ok(restantes.some((v) => v.id === ene.id && v.estado === 'PRESENTADA'));
+  const ob = e.datos.Obligaciones.find((o) => o.id === 'OB-F14');
+  assert.equal(ob.eliminada, true); assert.equal(ob.activa, false);
+  // ya no genera fechas
+  assert.equal(e.nucleo.generarHorizonte(e.datos.Obligaciones, null) >= 0, true);
+  assert.equal(e.datos.Vencimientos.filter((v) => v.obligacionId === 'OB-F14' && v.estado === 'PENDIENTE').length, 0);
+  assert.throws(() => e.nucleo.ejecutar('guardarObligacion', 'coord@empresa.com', { ...ob, eliminada: undefined }), /Restáurala/);
+  // historial completo
+  const hst = e.nucleo.ejecutar('historialObligacion', 'audit@empresa.com', { id: 'OB-F14' });
+  assert.ok(hst.cambios.some((c) => c.accion === 'Eliminar obligación' && /Ya no aplica/.test(c.detalle)));
+  assert.ok(hst.cambios.some((c) => c.accion === 'Marcar presentada'));
+  assert.equal(hst.indicadores.aTiempo, 1);
+  // restaurar
+  e.nucleo.ejecutar('restaurarObligacion', 'coord@empresa.com', { id: 'OB-F14' });
+  assert.equal(e.datos.Obligaciones.find((o) => o.id === 'OB-F14').eliminada, false);
+});
+
+test('eliminar obligación sin presentaciones la borra por completo', () => {
+  const e = entornoConEquipo('2026-12-02');
+  const r = e.nucleo.ejecutar('guardarObligacion', 'coord@empresa.com', { nombre: 'Creada por error', institucionId: 'BCR', periodicidad: 'MENSUAL', regla: 'HABILES', parametro: '5', responsable: 'ana@empresa.com', generar: true });
+  assert.equal(e.datos.Vencimientos.filter((v) => v.obligacionId === r.id).length, 12);
+  const x = e.nucleo.ejecutar('eliminarObligacion', 'coord@empresa.com', { id: r.id, motivo: 'Duplicada' });
+  assert.equal(x.conservada, false);
+  assert.equal(e.datos.Obligaciones.some((o) => o.id === r.id), false);
+  assert.equal(e.datos.Vencimientos.some((v) => v.obligacionId === r.id), false);
+  assert.ok(e.datos.Bitacora.some((b) => b.ref === r.id && b.accion === 'Eliminar obligación'));
+});
+
+test('editar la regla rehace las fechas futuras y deja constancia de qué cambió', () => {
+  const e = entornoConEquipo('2026-12-02');
+  const r = e.nucleo.ejecutar('guardarObligacion', 'coord@empresa.com', { nombre: 'Informe', institucionId: 'BCR', periodicidad: 'MENSUAL', regla: 'HABILES', parametro: '5', responsable: 'ana@empresa.com', generar: true });
+  const ob = e.datos.Obligaciones.find((o) => o.id === r.id);
+  const x = e.nucleo.ejecutar('guardarObligacion', 'coord@empresa.com', { ...ob, parametro: '10', suplente: 'luis@empresa.com' });
+  assert.equal(x.recalculadas, 12);
+  const dic = e.datos.Vencimientos.find((v) => v.obligacionId === r.id && v.periodo === '2026-11');
+  assert.equal(dic.fechaVence, '2026-12-14'); // 10.º día hábil de diciembre
+  const hst = e.nucleo.ejecutar('historialObligacion', 'coord@empresa.com', { id: r.id });
+  const ed = hst.cambios.find((c) => c.accion === 'Editar obligación');
+  assert.match(ed.detalle, /dato de la fecha: 10\.º día hábil/);
+  assert.match(ed.detalle, /suplente: — → Luis Delegado/);
+});
