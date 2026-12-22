@@ -49,11 +49,22 @@ function atender_(req) {
   if (PUBLICAS_[accion]) return PUBLICAS_[accion](req.datos || {});
   var email = validarToken_(req.token);
   if (SOLO_LECTURA_[accion]) return nucleo_().ejecutar(accion, email, req.datos || {});
+  var datos = req.datos || {};
+  // cada acción llega con un identificador único: si la misma solicitud llega dos veces
+  // (doble clic, red lenta), se devuelve el resultado anterior y no se repiten correos ni registros
+  var sol = String(datos._sol || '');
+  delete datos._sol;
+  var cache = CacheService.getScriptCache(), claveSol = sol ? 'sol:' + email + ':' + sol : '';
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new ErrorApp('La app está ocupada, intenta en unos segundos.');
   try {
-    var r = nucleo_().ejecutar(accion, email, req.datos || {});
+    if (claveSol) {
+      var previo = cache.get(claveSol);
+      if (previo) return JSON.parse(previo).r;
+    }
+    var r = nucleo_().ejecutar(accion, email, datos);
     SpreadsheetApp.flush();
+    if (claveSol) { try { var txt = JSON.stringify({ r: r === undefined ? null : r }); if (txt.length < 90000) cache.put(claveSol, txt, 900); } catch (e) { /* resultado grande: no se guarda */ } }
     return r;
   } finally {
     lock.releaseLock();

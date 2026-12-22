@@ -77,7 +77,10 @@ function crearStoreSheets_() {
     insertar: function (tabla, obj) {
       var t = cargar(tabla), o = {};
       t.enc.forEach(function (c) { o[c] = obj[c] === undefined ? '' : obj[c]; });
-      t.hoja.appendRow(fila(t, o));
+      // se escribe como texto para que Sheets no convierta periodos como 2026-11 en fechas
+      var n = t.filas.length + 2;
+      if (n > t.hoja.getMaxRows()) t.hoja.insertRowsAfter(t.hoja.getMaxRows(), 200);
+      t.hoja.getRange(n, 1, 1, t.enc.length).setNumberFormat('@').setValues([fila(t, o)]);
       var r = {}; t.enc.forEach(function (c) { r[c] = aCelda_(o[c]).replace(/^'/, ''); });
       t.filas.push(r);
     },

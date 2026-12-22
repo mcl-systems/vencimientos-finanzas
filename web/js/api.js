@@ -4,7 +4,7 @@
  */
 var API = (function () {
   'use strict';
-  var CLAVE_TOKEN = 'venc.token', CLAVE_DEMO = 'venc.demo.v5', CLAVE_DEMO_USR = 'venc.demo.usuario';
+  var CLAVE_TOKEN = 'venc.token', CLAVE_DEMO = 'venc.demo.v6', CLAVE_DEMO_USR = 'venc.demo.usuario';
   var demo = !(window.CONFIG && window.CONFIG.API_URL);
 
   var respaldo = {}; // si el navegador no permite localStorage, se usa memoria
@@ -174,7 +174,8 @@ var API = (function () {
           if (accion === 'configPublica') return ok({ empresa: nucleo.config().NOMBRE_EMPRESA, googleClientId: '', version: VERSION_APP });
           var email = leer(CLAVE_DEMO_USR);
           if (!email) { var e = new Error('Elige un usuario de demostración.'); e.sesion = true; throw e; }
-          var r = nucleo.ejecutar(accion, email, datos || {});
+          var d = Object.assign({}, datos || {}); delete d._sol;
+          var r = nucleo.ejecutar(accion, email, d);
           persistir();
           ok(JSON.parse(JSON.stringify(r)));
         } catch (err) { mal(err); }

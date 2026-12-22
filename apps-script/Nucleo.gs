@@ -13,7 +13,7 @@
  *            calendario: guardar({eventoId, fecha, titulo, descripcion, invitados}) → eventoId · eliminar(eventoId)
  *            drive: guardar({nombre, mime, base64}, ruta[]) → url
  */
-var VERSION_APP = '1.0.0';
+var VERSION_APP = '1.3.0';
 
 var TABLAS = {
   Usuarios: { clave: 'email', columnas: ['email', 'nombre', 'rol', 'adminSistema', 'activo', 'creadoEn'] },
@@ -93,11 +93,21 @@ function crearNucleo(store, efectos) {
    * En modo COMPARTIDO, da acceso de lectura al calendario a los usuarios activos (sin el aviso de Google)
    * y envía a cada persona nueva un correo con el botón para agregarlo a su Google Calendar.
    */
+  /** Valores internos del sistema (no editables), guardados en la hoja Config con clave que empieza por "_". */
+  function ponerInterno(clave, valor) {
+    if (buscar('Config', 'clave', clave)) store.actualizar('Config', clave, { valor: valor });
+    else store.insertar('Config', { clave: clave, valor: valor, descripcion: 'Uso interno del sistema. No editar.' });
+  }
   function compartirCalendario() {
     if (!modoCompartido() || !efectos.calendario || !efectos.calendario.compartir) return null;
     var r;
     try { r = efectos.calendario.compartir(activos().map(function (x) { return x.email; })) || {}; } catch (e) { return { error: String(e.message || e) }; }
-    (r.nuevos || []).forEach(function (email) {
+    // cada persona recibe el correo con el enlace una sola vez, aunque el calendario se vuelva a compartir
+    var avisados = String(config()._CAL_AVISADOS || '').split(',').filter(Boolean);
+    var aAvisar = (r.nuevos || []).filter(function (e) { return avisados.indexOf(limpiarEmail(e)) < 0; });
+    if (aAvisar.length) ponerInterno('_CAL_AVISADOS', avisados.concat(aAvisar.map(limpiarEmail)).join(','));
+    r.avisados = aAvisar.length;
+    aAvisar.forEach(function (email) {
       try {
         enviar([email], 'Agrega el calendario de vencimientos fiscales', 'Tu calendario de vencimientos', '<p>Hola ' + esc(nombreDe(email)) + ', ya tienes acceso al calendario con todas las fechas de declaraciones e informes del área.</p>' + bloqueCalendario());
       } catch (e) { /* sin cuota de correo: se reintenta con el botón de la app */ }
@@ -121,7 +131,8 @@ function crearNucleo(store, efectos) {
     return '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:620px;color:#1f2933">' +
       '<div style="border-bottom:3px solid #0f5c4d;padding:8px 0 12px;margin-bottom:16px;font-size:13px;color:#52606d">' + esc(cfg.NOMBRE_EMPRESA) + ' · Vencimientos fiscales</div>' +
       '<h2 style="margin:0 0 12px;font-size:20px">' + esc(titulo) + '</h2>' + cuerpo + boton +
-      '<p style="font-size:12px;color:#7b8794;margin-top:24px">Correo automático. Para dejar de recibir avisos de una tarea, márcala como presentada.</p></div>';
+      '<p style="font-size:12px;color:#7b8794;margin-top:24px">Correo automático. Para dejar de recibir avisos de una tarea, márcala como presentada.</p>' +
+      '<p style="font-size:11px;color:#7b8794;margin-top:18px;padding-top:10px;border-top:1px solid #e4e7eb">⚙ Desarrollado por el <b style="color:#043754">Departamento de Ingeniería</b> · MCL Logística · <span style="color:#1D6094">Integra · Optimiza · Crece</span></p></div>';
   }
   function tablaVencs(lista, hoy) {
     if (!lista.length) return '<p>Sin pendientes.</p>';
@@ -172,7 +183,7 @@ function crearNucleo(store, efectos) {
     // COMPARTIDO: el evento va en el calendario "Vencimientos fiscales" que el equipo agrega a su Google Calendar;
     // no se envían invitaciones, así que no aparece el nombre de la cuenta dueña.
     var invitados = modoCompartido() ? [] : [v.responsable, v.suplente].filter(Boolean);
-    var firma = [v.fechaVence, titulo, invitados.join(',')].join('|');
+    var firma = ['r2', v.fechaVence, titulo, invitados.join(',')].join('|'); // r2: un solo recordatorio (los eventos anteriores se actualizan solos)
     if (!forzar && v.eventoFirma === firma) return false;
     var desc = [
       'Institución: ' + (inst.nombre || '—'),
@@ -180,9 +191,10 @@ function crearNucleo(store, efectos) {
       'Responsable: ' + nombreDe(v.responsable),
       'Suplente: ' + (v.suplente ? nombreDe(v.suplente) : '—'),
       inst.portal ? 'Portal: ' + inst.portal : '',
-      cfg.URL_APP ? 'App: ' + cfg.URL_APP : ''
+      cfg.URL_APP ? 'App: ' + cfg.URL_APP : '',
+      'Ref: ' + v.id
     ].filter(Boolean).join('\n');
-    var id = efectos.calendario.guardar({ eventoId: v.eventoId, fecha: v.fechaVence, titulo: titulo, descripcion: desc, invitados: invitados });
+    var id = efectos.calendario.guardar({ eventoId: v.eventoId, ref: v.id, fecha: v.fechaVence, titulo: titulo, descripcion: desc, invitados: invitados });
     store.actualizar('Vencimientos', v.id, { eventoId: id || '', eventoFirma: firma });
     return true;
   }
@@ -201,14 +213,18 @@ function crearNucleo(store, efectos) {
   /** Crea los vencimientos que faltan. Por defecto omite fechas ya pasadas (para no generar "vencidas" ficticias). */
   function generarPara(obs, anio, u, incluirPasados, hasta) {
     var fer = feriados(), existentes = {}, creados = 0, hoy = efectos.hoy();
-    store.todos('Vencimientos').forEach(function (v) { existentes[v.obligacionId + '|' + v.periodo] = true; });
+    store.todos('Vencimientos').forEach(function (v) {
+      existentes[v.obligacionId + '|' + v.periodo] = true;
+      if (v.estado !== 'ANULADA') existentes[v.obligacionId + '|F|' + v.fechaVence] = true;
+    });
     obs.forEach(function (ob) {
       if (!si(ob.activa)) return;
       R.calcularVencimientos(ob, anio, fer).forEach(function (x) {
-        if (existentes[ob.id + '|' + x.periodo]) return;
+        if (existentes[ob.id + '|' + x.periodo] || existentes[ob.id + '|F|' + x.fecha]) return;
         if (!incluirPasados && x.fecha < hoy) return;
         if (hasta && x.fecha > hasta) return;
         existentes[ob.id + '|' + x.periodo] = true;
+        existentes[ob.id + '|F|' + x.fecha] = true;
         store.insertar('Vencimientos', {
           id: efectos.nuevoId('V'), obligacionId: ob.id, periodo: x.periodo, etiqueta: x.etiqueta, fechaVence: x.fecha, manual: false,
           responsable: ob.responsable, suplente: ob.suplente || '', requiereRevision: si(ob.requiereRevision), implicaPago: si(ob.implicaPago),
@@ -234,6 +250,38 @@ function crearNucleo(store, efectos) {
       }
     });
     return n;
+  }
+
+  /**
+   * Quita vencimientos repetidos (misma obligación, misma fecha y mismo periodo visible) que se hayan
+   * creado por un doble clic o por una versión anterior. Conserva el que tiene avance; los repetidos
+   * que ya tienen trabajo no se tocan.
+   */
+  function depurarDuplicados() {
+    var grupos = {}, quitados = [];
+    store.todos('Vencimientos').forEach(function (v) {
+      if (v.estado === 'ANULADA' || !v.fechaVence) return;
+      var k = v.obligacionId + '|' + v.fechaVence + '|' + R.normalizar(v.etiqueta || '');
+      (grupos[k] = grupos[k] || []).push(v);
+    });
+    function peso(v) { return (R.estaCerrado(v) ? 100 : 0) + (v.estado !== 'PENDIENTE' || v.preparadoPor ? 10 : 0) + (v.comprobanteUrl ? 5 : 0) + (v.eventoId ? 1 : 0); }
+    Object.keys(grupos).forEach(function (k) {
+      var g = grupos[k];
+      if (g.length < 2) return;
+      g.sort(function (a, b) { return peso(b) - peso(a) || (String(a.creadoEn) < String(b.creadoEn) ? -1 : 1); });
+      var queda = g[0], avisos = String(queda.avisos || '').split(',').filter(Boolean);
+      g.slice(1).forEach(function (v) {
+        if (v.estado !== 'PENDIENTE' || v.preparadoPor || v.comprobanteUrl) return;
+        String(v.avisos || '').split(',').filter(Boolean).forEach(function (a) { if (avisos.indexOf(a) < 0) avisos.push(a); });
+        if (v.eventoId && v.eventoId !== queda.eventoId && efectos.calendario) { try { efectos.calendario.eliminar(v.eventoId); } catch (e) { /* ya no existe */ } }
+        store.eliminar('Vencimientos', v.id);
+        quitados.push(v);
+      });
+      // los avisos ya enviados por el repetido cuentan para el que queda (no se reenvían)
+      if (avisos.join(',') !== String(queda.avisos || '')) store.actualizar('Vencimientos', queda.id, { avisos: avisos.join(',') });
+    });
+    if (quitados.length) registrar(null, 'Vencimientos repetidos eliminados', quitados.length + ': ' + quitados.slice(0, 20).map(function (v) { return tituloVenc(v) + ' ' + v.fechaVence; }).join('; '));
+    return quitados.length;
   }
 
   // -------------------------------------------------------------------------
@@ -275,7 +323,7 @@ function crearNucleo(store, efectos) {
       }),
       delegaciones: delegaciones().filter(function (d) { return asignar || verTodo || mismo(d.de, u.email) || mismo(d.a, u.email); }),
       feriados: store.todos('Feriados').sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; }),
-      config: R.puede(u, 'CONFIGURAR') ? store.todos('Config').filter(function (x) { return x.clave !== 'PERMISOS'; }) : [],
+      config: R.puede(u, 'CONFIGURAR') ? store.todos('Config').filter(function (x) { return x.clave !== 'PERMISOS' && String(x.clave).charAt(0) !== '_'; }) : [],
       parametros: { DIAS_AVISO: cfg.DIAS_AVISO, ESCALAMIENTO: cfg.ESCALAMIENTO, COMPROBANTE_OBLIGATORIO: cfg.COMPROBANTE_OBLIGATORIO, NOMBRE_EMPRESA: cfg.NOMBRE_EMPRESA, URL_MANUAL: cfg.URL_MANUAL, CALENDARIO_MODO: cfg.CALENDARIO_MODO, CALENDARIO_ID: cfg.CALENDARIO_ID }
     };
     if (!verTodo) {
@@ -471,6 +519,8 @@ function crearNucleo(store, efectos) {
     var resp = limpiarEmail(d.responsable || ob.responsable), sup = limpiarEmail(d.suplente === undefined ? ob.suplente : d.suplente);
     if (!usuario(resp) || !si(usuario(resp).activo)) falla('El responsable no es un usuario activo.');
     if (sup && (!usuario(sup) || mismo(sup, resp))) falla('El suplente debe ser otro usuario activo.');
+    var repetido = store.todos('Vencimientos').filter(function (x) { return x.obligacionId === ob.id && x.fechaVence === d.fechaVence && x.estado !== 'ANULADA'; })[0];
+    if (repetido) falla('Ya existe un vencimiento de esta obligación para el ' + R.formatoLargo(d.fechaVence) + ' (' + (repetido.etiqueta || repetido.periodo) + '). Ábrelo desde Vencimientos en lugar de crear otro.');
     var v = {
       id: efectos.nuevoId('V'), obligacionId: ob.id, periodo: 'M-' + d.fechaVence + '-' + efectos.nuevoId('').slice(-4),
       etiqueta: String(d.etiqueta || '').trim() || R.formatoCorto(d.fechaVence), fechaVence: d.fechaVence, manual: true,
@@ -765,7 +815,12 @@ function crearNucleo(store, efectos) {
   // -------------------------------------------------------------------------
   // tarea diaria: avisos, escalamiento, calendario y resumen semanal
   // -------------------------------------------------------------------------
-  function tareaDiaria() {
+  /**
+   * Una sola vez al día: cada persona recibe UN correo con todo lo suyo (avisos, vencidas, escalamientos y,
+   * los lunes, el resumen semanal). Si se vuelve a ejecutar el mismo día, no reenvía nada salvo que se fuerce.
+   */
+  function tareaDiaria(opciones) {
+    opciones = opciones || {};
     aplicarPermisos();
     var cfg = config(), hoy = efectos.hoy(), dl = delegaciones();
     var dias = listaNumeros(cfg.DIAS_AVISO).sort(function (a, b) { return b - a; });
@@ -775,50 +830,63 @@ function crearNucleo(store, efectos) {
       { clave: 'E2', dias: esc3[1] === undefined ? 0 : esc3[1], roles: ['GERENTE_FINANZAS'], nombre: 'Gerencia de Finanzas' },
       { clave: 'E3', dias: esc3[2] === undefined ? -1 : esc3[2], roles: ['GERENTE_GENERAL'], nombre: 'Gerencia General' }
     ];
-    var r = { avisos: 0, escalamientos: 0, correos: 0, resumen: 0 };
-    var lista = store.todos('Vencimientos').filter(function (v) { return !R.estaCerrado(v) && v.fechaVence; });
-    lista.forEach(function (v) {
-      var dr = R.diasRestantes(v, hoy);
-      var enviados = String(v.avisos || '').split(',').filter(Boolean), nuevos = [];
-      var titulo = tituloVenc(v);
-      // aviso al responsable, suplente y quien los cubra
-      var pend = dias.filter(function (d) { return dr <= d && enviados.indexOf('A' + d) < 0; });
-      if (pend.length && dr >= 0) {
-        var cuando = dr === 0 ? 'vence HOY' : dr === 1 ? 'vence mañana' : 'vence en ' + dr + ' días';
-        r.correos += enviar(R.atiendenHoy(v, dl, hoy), (dr <= 1 ? '⚠ ' : '') + titulo + ' ' + cuando, titulo + ' ' + cuando,
-          '<p>Fecha límite: <b>' + esc(R.formatoLargo(v.fechaVence)) + '</b>.</p><p>Estado: ' + esc(R.ESTADOS[v.estado]) + '. Responsable: ' + esc(nombreDe(v.responsable)) + (v.suplente ? ' · Suplente: ' + esc(nombreDe(v.suplente)) : '') + '</p>');
-        pend.forEach(function (d) { nuevos.push('A' + d); });
-        r.avisos++;
-      } else if (dr < 0 && enviados.indexOf('AV') < 0) {
-        r.correos += enviar(R.atiendenHoy(v, dl, hoy), '⛔ Vencida: ' + titulo, 'Esta obligación ya venció sin presentarse',
-          '<p><b>' + esc(titulo) + '</b> vencía el ' + esc(R.formatoLargo(v.fechaVence)) + '. Si ya se presentó, márcala como presentada en la app.</p>');
-        nuevos.push('AV');
-        pend.forEach(function (d) { nuevos.push('A' + d); });
-      }
-      // escalamiento por niveles (si hay varios pendientes a la vez, un solo correo para todos)
-      var niv = niveles.filter(function (n) { return dr <= n.dias && enviados.indexOf(n.clave) < 0; });
-      if (niv.length) {
-        var para = activos().filter(function (x) { return niv.some(function (n) { return n.roles.indexOf(x.rol) >= 0; }); }).map(function (x) { return x.email; });
-        r.correos += enviar(para, '[Escalamiento] ' + titulo + (dr < 0 ? ' — vencida' : dr === 0 ? ' — vence hoy' : ' — vence en ' + dr + ' día(s)'),
-          'Escalamiento a ' + niv.map(function (n) { return n.nombre; }).join(', '),
-          '<p><b>' + esc(titulo) + '</b> ' + (dr < 0 ? 'venció' : 'vence') + ' el <b>' + esc(R.formatoLargo(v.fechaVence)) + '</b> y aún no está presentada.</p>' +
-          '<p>Estado: ' + esc(R.ESTADOS[v.estado]) + '<br>Responsable: ' + esc(nombreDe(v.responsable)) + '<br>Suplente: ' + esc(v.suplente ? nombreDe(v.suplente) : '—') + '</p>');
-        niv.forEach(function (n) { nuevos.push(n.clave); });
-        r.escalamientos++;
-      }
-      if (nuevos.length) store.actualizar('Vencimientos', v.id, { avisos: enviados.concat(nuevos).join(',') });
-    });
+    var r = { avisos: 0, escalamientos: 0, correos: 0, resumen: 0, errores: 0 };
+    r.duplicados = depurarDuplicados();
 
-    // resumen semanal (lunes)
-    if (si(cfg.RESUMEN_SEMANAL) && R.diaSemana(hoy) === 1) {
-      var fin = R.sumarDias(hoy, 7);
-      var semana = store.todos('Vencimientos').filter(function (v) { return !R.estaCerrado(v) && v.fechaVence <= fin; })
-        .sort(function (a, b) { return a.fechaVence < b.fechaVence ? -1 : 1; });
-      activos().forEach(function (x) {
-        var suyas = R.puede(x, 'VER_TODO') ? semana : semana.filter(function (v) { return R.atiendenHoy(v, dl, hoy).some(function (e) { return mismo(e, x.email); }); });
-        if (!suyas.length) return;
-        r.correos += enviar([x.email], 'Resumen semanal: ' + suyas.length + ' vencimiento(s) por atender', 'Tu semana', tablaVencs(suyas, hoy));
-        r.resumen++;
+    if (String(cfg._ULTIMA_TAREA || '') === hoy && !opciones.forzar) {
+      r.omitido = 'Los avisos de hoy ya se habían enviado; no se reenvían.';
+    } else {
+      var buzon = {}, orden = [];
+      var caja = function (email) {
+        email = limpiarEmail(email);
+        if (!email) return null;
+        if (!buzon[email]) { buzon[email] = { suyas: [], seguimiento: [], semana: [] }; orden.push(email); }
+        return buzon[email];
+      };
+      var marcas = [];
+      store.todos('Vencimientos').filter(function (v) { return !R.estaCerrado(v) && v.fechaVence; }).forEach(function (v) {
+        var dr = R.diasRestantes(v, hoy);
+        var enviados = String(v.avisos || '').split(',').filter(Boolean), nuevos = [];
+        var pend = dias.filter(function (d) { return dr <= d && enviados.indexOf('A' + d) < 0; });
+        var atienden = R.atiendenHoy(v, dl, hoy);
+        if (pend.length && dr >= 0) {
+          atienden.forEach(function (e) { var c = caja(e); if (c) c.suyas.push({ v: v, dr: dr }); });
+          pend.forEach(function (d) { nuevos.push('A' + d); });
+          r.avisos++;
+        } else if (dr < 0 && enviados.indexOf('AV') < 0) {
+          atienden.forEach(function (e) { var c = caja(e); if (c) c.suyas.push({ v: v, dr: dr }); });
+          nuevos.push('AV');
+          pend.forEach(function (d) { nuevos.push('A' + d); });
+          r.avisos++;
+        }
+        var niv = niveles.filter(function (n) { return dr <= n.dias && enviados.indexOf(n.clave) < 0; });
+        if (niv.length) {
+          activos().filter(function (x) { return niv.some(function (n) { return n.roles.indexOf(x.rol) >= 0; }); }).forEach(function (x) {
+            var c = caja(x.email);
+            // si ya la recibe como propia, no se repite en "seguimiento"
+            if (c && !c.suyas.some(function (it) { return it.v.id === v.id; })) c.seguimiento.push({ v: v, dr: dr, niveles: niv });
+          });
+          niv.forEach(function (n) { nuevos.push(n.clave); });
+          r.escalamientos++;
+        }
+        if (nuevos.length) marcas.push({ id: v.id, avisos: enviados.concat(nuevos).join(',') });
+      });
+      if (si(cfg.RESUMEN_SEMANAL) && R.diaSemana(hoy) === 1) {
+        var fin = R.sumarDias(hoy, 7);
+        var semana = store.todos('Vencimientos').filter(function (v) { return !R.estaCerrado(v) && v.fechaVence <= fin; })
+          .sort(function (a, b) { return a.fechaVence < b.fechaVence ? -1 : 1; });
+        activos().forEach(function (x) {
+          var suyas = R.puede(x, 'VER_TODO') ? semana : semana.filter(function (v) { return R.atiendenHoy(v, dl, hoy).some(function (e) { return mismo(e, x.email); }); });
+          if (suyas.length) { caja(x.email).semana = suyas; r.resumen++; }
+        });
+      }
+      // primero se deja constancia (marcas y fecha) para que nada se reenvíe aunque algo falle al enviar
+      marcas.forEach(function (m) { store.actualizar('Vencimientos', m.id, { avisos: m.avisos }); });
+      ponerInterno('_ULTIMA_TAREA', hoy);
+      orden.forEach(function (email) {
+        var c = buzon[email], m = correoDelDia(c, hoy);
+        if (!m) return;
+        try { r.correos += enviar([email], m.asunto, m.titulo, m.cuerpo); } catch (e) { r.errores++; registrar(null, 'Error al enviar aviso', email + ': ' + String(e.message || e)); }
       });
     }
     if (String(cfg.GENERACION_AUTOMATICA || 'SI').toUpperCase() !== 'NO') r.generados = generarHorizonte(store.todos('Obligaciones'), null);
@@ -826,6 +894,49 @@ function crearNucleo(store, efectos) {
     r.compartido = compartirCalendario();
     registrar(null, 'Tarea diaria', JSON.stringify(r));
     return r;
+  }
+
+  function cuandoTxt(dr) { return dr < 0 ? 'venció hace ' + (-dr) + ' día' + (dr === -1 ? '' : 's') : dr === 0 ? 'vence HOY' : dr === 1 ? 'vence mañana' : 'vence en ' + dr + ' días'; }
+  function filaAviso(it, extra) {
+    var v = it.v, rojo = it.dr <= 0;
+    return '<tr><td style="padding:8px 6px;border-bottom:1px solid #eee"><b>' + esc(tituloVenc(v)) + '</b><br><span style="font-size:12px;color:#52606d">' +
+      'Responsable: ' + esc(nombreDe(v.responsable)) + (v.suplente ? ' · Suplente: ' + esc(nombreDe(v.suplente)) : '') + (extra ? ' · ' + extra : '') + '</span></td>' +
+      '<td style="padding:8px 6px;border-bottom:1px solid #eee;white-space:nowrap;text-align:right"><b style="color:' + (rojo ? '#b42318' : '#1f2933') + '">' + esc(cuandoTxt(it.dr)) + '</b><br><span style="font-size:12px;color:#52606d">' + esc(R.formatoCorto(v.fechaVence)) + '</span></td></tr>';
+  }
+  function tablaAvisos(lista, extra) {
+    return '<table style="border-collapse:collapse;width:100%;font-size:14px;margin:6px 0 18px">' + lista.map(function (it) { return filaAviso(it, extra && extra(it)); }).join('') + '</table>';
+  }
+  /** Arma el correo único del día para una persona. */
+  function correoDelDia(c, hoy) {
+    var orden = function (a, b) { return a.dr - b.dr; };
+    c.suyas.sort(orden); c.seguimiento.sort(orden);
+    var total = c.suyas.length + c.seguimiento.length;
+    if (!total && !c.semana.length) return null;
+    var cuerpo = '';
+    if (c.suyas.length) cuerpo += '<h3 style="font-size:15px;margin:8px 0 4px">A tu cargo</h3>' + tablaAvisos(c.suyas);
+    if (c.seguimiento.length) cuerpo += '<h3 style="font-size:15px;margin:8px 0 4px">Para tu seguimiento (escalamiento)</h3><p style="margin:0 0 6px;font-size:13px;color:#52606d">Aún no están presentadas. Te llegan por tu rol para que des seguimiento.</p>' +
+      tablaAvisos(c.seguimiento);
+    if (c.semana.length) cuerpo += '<h3 style="font-size:15px;margin:8px 0 4px">Tu semana</h3>' + tablaVencs(c.semana, hoy);
+    var asunto, titulo;
+    if (total === 1) {
+      var it = c.suyas[0] || c.seguimiento[0], t = tituloVenc(it.v);
+      if (c.suyas.length) {
+        asunto = it.dr < 0 ? '⛔ Vencida: ' + t : (it.dr <= 1 ? '⚠ ' : '') + t + ' ' + cuandoTxt(it.dr);
+        titulo = it.dr < 0 ? 'Esta obligación ya venció sin presentarse' : t + ' ' + cuandoTxt(it.dr);
+      } else {
+        asunto = '[Escalamiento] ' + t + (it.dr < 0 ? ' — vencida' : it.dr === 0 ? ' — vence hoy' : ' — vence en ' + it.dr + ' día(s)');
+        titulo = 'Escalamiento a ' + it.niveles.map(function (n) { return n.nombre; }).join(', ');
+      }
+      if (c.semana.length) asunto += ' · y tu resumen semanal';
+    } else if (total > 1) {
+      var urg = c.suyas.concat(c.seguimiento).filter(function (x) { return x.dr <= 0; }).length;
+      asunto = (urg ? '⚠ ' : '') + total + ' vencimientos por atender' + (urg ? ' (' + urg + ' vencen hoy o ya vencieron)' : '') + (c.semana.length ? ' · y tu resumen semanal' : '');
+      titulo = 'Tus vencimientos de hoy';
+    } else {
+      asunto = 'Resumen semanal: ' + c.semana.length + ' vencimiento(s) por atender';
+      titulo = 'Tu semana';
+    }
+    return { asunto: asunto, titulo: titulo, cuerpo: cuerpo };
   }
 
   // -------------------------------------------------------------------------
@@ -860,7 +971,7 @@ function crearNucleo(store, efectos) {
 
   return {
     ejecutar: ejecutar, acciones: A, tareaDiaria: tareaDiaria, instalar: instalar, config: config,
-    usuario: usuario, sincronizarCalendario: sincronizarCalendario, recalcularFechas: recalcularFechas, compartirCalendario: compartirCalendario, generarHorizonte: generarHorizonte
+    usuario: usuario, sincronizarCalendario: sincronizarCalendario, recalcularFechas: recalcularFechas, compartirCalendario: compartirCalendario, generarHorizonte: generarHorizonte, depurarDuplicados: depurarDuplicados
   };
 }
 

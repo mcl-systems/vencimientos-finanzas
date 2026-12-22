@@ -89,6 +89,24 @@ figure.diagrama svg{width:100%;height:auto;display:block}
 @media(max-width:900px){.marco{grid-template-columns:1fr}nav.indice{position:static;max-height:none;display:flex;flex-wrap:wrap;gap:6px}nav.indice b{width:100%}nav.indice a{border:1px solid var(--linea);background:#fff;border-radius:99px;padding:6px 12px}}
 @media(max-width:600px){.cab .acc a:not(.prim){display:none}table{font-size:13px}td,th{padding:8px}}
 @media print{.cab,nav.indice{display:none}.marco{display:block;padding:0}main{border:0;box-shadow:none;padding:0}h2{break-before:auto;break-after:avoid}table,figure{break-inside:avoid}a{color:inherit;text-decoration:none}}
+.sello{display:flex;justify-content:center;padding:22px 16px 28px}
+.sello-in{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:14px;padding:10px 16px 10px 12px;border-radius:14px;color:#dce6ee;max-width:100%;
+ background:linear-gradient(rgb(197 247 12/.07) 1px,transparent 1px) 0 0/12px 12px,linear-gradient(90deg,rgb(197 247 12/.07) 1px,transparent 1px) 0 0/12px 12px,linear-gradient(135deg,#043754,#06283d);
+ border:1px solid #0d4a6e;box-shadow:inset 0 0 0 1px rgb(255 255 255/.04),0 6px 18px rgb(4 55 84/.18);transition:transform .2s,box-shadow .2s}
+.sello-in:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 1px rgb(255 255 255/.05),0 10px 24px rgb(4 55 84/.28)}
+.sello-in:focus-visible{outline:3px solid #c5f70c;outline-offset:3px}
+.engr{flex:none;overflow:visible}.engr .g1{fill:#c5f70c}.engr .g2{fill:#8ec5ef}
+.engr .g1,.engr .g2{transform-box:fill-box;transform-origin:center}
+.sello-in:hover .g1{animation:girar 6s linear infinite}.sello-in:hover .g2{animation:girar 4.2s linear infinite reverse}
+.sello-in.rapido .g1{animation:girar .7s linear infinite}.sello-in.rapido .g2{animation:girar .49s linear infinite reverse}
+@keyframes girar{to{transform:rotate(360deg)}}
+.sello-txt{display:flex;flex-direction:column;line-height:1.2;min-width:0}.sello-k{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#8ec5ef}
+.sello-txt b{font-size:15px;color:#fff;letter-spacing:.01em}.sello-m{font-size:11.5px;color:#b7c6d3;margin-top:2px}.sello-m i{font-style:normal;color:#c5f70c;font-weight:700}
+.sello-rev{display:flex;flex-direction:column;align-items:flex-start;gap:1px;margin-left:6px;padding-left:14px;border-left:1px dashed rgb(197 247 12/.45);font:10px/1.25 ui-monospace,Consolas,monospace;color:#8ec5ef;letter-spacing:.06em}
+.sello-rev b{color:#fff;font-size:10.5px}
+@media(prefers-reduced-motion:reduce){.sello-in:hover .g1,.sello-in:hover .g2,.sello-in.rapido .g1,.sello-in.rapido .g2{animation:none}.sello-in:hover{transform:none}}
+@media(max-width:600px){.sello{padding-bottom:24px}.sello-rev{display:none}.sello-in{gap:10px}.engr{width:46px;height:36px}}
+
 </style>
 </head>
 <body>
@@ -98,6 +116,11 @@ figure.diagrama svg{width:100%;height:auto;display:block}
 <nav class="indice" aria-label="Contenido"><b>Contenido</b>{indice}</nav>
 <main>{cuerpo}<p class="pie">Última actualización: {fecha}. Si algo no coincide con lo que ves en la app, avisa a la coordinación.</p></main>
 </div>
+<footer class="sello" aria-label="Créditos"><button type="button" class="sello-in" title="Departamento de Ingeniería · MCL Logística">
+ <svg class="engr" viewBox="0 0 60 50" width="58" height="46" aria-hidden="true"><g transform="translate(0 9)"><path class="g1" fill-rule="evenodd" d="M34.78 17.42 L38.89 17.92 L38.89 22.08 L34.78 22.58 L33.47 26.60 L36.50 29.41 L34.05 32.79 L30.44 30.77 L27.02 33.26 L27.82 37.32 L23.85 38.61 L22.11 34.85 L17.89 34.85 L16.15 38.61 L12.18 37.32 L12.98 33.26 L9.56 30.77 L5.95 32.79 L3.50 29.41 L6.53 26.60 L5.22 22.58 L1.11 22.08 L1.11 17.92 L5.22 17.42 L6.53 13.40 L3.50 10.59 L5.95 7.21 L9.56 9.23 L12.98 6.74 L12.18 2.68 L16.15 1.39 L17.89 5.15 L22.11 5.15 L23.85 1.39 L27.82 2.68 L27.02 6.74 L30.44 9.23 L34.05 7.21 L36.50 10.59 L33.47 13.40 Z M26.00 20.00 A6 6 0 1 0 14.00 20.00 A6 6 0 1 0 26.00 20.00 Z"/></g><g transform="translate(30 1.5)"><path class="g2" fill-rule="evenodd" d="M22.21 10.68 L25.35 11.04 L25.35 14.96 L22.21 15.32 L20.56 18.76 L22.23 21.43 L19.17 23.87 L16.93 21.65 L13.21 22.50 L12.16 25.47 L8.35 24.60 L8.69 21.46 L5.71 19.09 L2.72 20.12 L1.03 16.59 L3.69 14.91 L3.69 11.09 L1.03 9.41 L2.72 5.88 L5.71 6.91 L8.69 4.54 L8.35 1.40 L12.16 0.53 L13.21 3.50 L16.93 4.35 L19.17 2.13 L22.23 4.57 L20.56 7.24 Z M16.60 13.00 A3.6 3.6 0 1 0 9.40 13.00 A3.6 3.6 0 1 0 16.60 13.00 Z"/></g></svg>
+ <span class="sello-txt"><span class="sello-k">Hecho en casa por</span><b>Departamento de Ingeniería</b><span class="sello-m">MCL Logística · <i>Integra · Optimiza · Crece</i></span></span>
+ <span class="sello-rev" aria-hidden="true"><span>PROYECTO</span><b>VENCIMIENTOS FISCALES</b><span>REV 1.3 · 2026</span></span>
+</button></footer>
 <script>
 {
   const enlaces = [...document.querySelectorAll('nav.indice a')];

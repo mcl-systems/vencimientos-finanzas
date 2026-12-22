@@ -101,19 +101,33 @@
     setTimeout(function () { t.remove(); }, error ? 6000 : 3500);
   }
   var cargas = 0;
+  var escrituras = 0;
   function cargando(si) {
     cargas += si ? 1 : -1;
     var b = $('.cargando');
     if (cargas > 0 && !b) { b = document.createElement('div'); b.className = 'cargando'; document.body.appendChild(b); }
     if (cargas <= 0 && b) { b.remove(); cargas = 0; }
   }
+  // Si se pulsa dos veces el mismo botón mientras el servidor responde, se reutiliza la misma solicitud:
+  // así no se crean registros ni correos dobles. Mientras se guarda, los botones de acción quedan en pausa.
+  var enCurso = {}, LECTURAS = { datos: 1, sesion: 1, bitacora: 1, configPublica: 1, historialObligacion: 1, previaEliminarObligacion: 1, descargarComprobante: 1, descargarComprobantes: 1 };
   function llamar(accion, datos) {
+    var escribe = !LECTURAS[accion], clave = accion + '|' + JSON.stringify(datos || {});
+    if (enCurso[clave]) return enCurso[clave];
     cargando(true);
-    return API.llamar(accion, datos).then(function (r) { cargando(false); return r; }, function (e) {
-      cargando(false);
+    if (escribe) { escrituras++; document.body.classList.add('guardando'); }
+    var fin = function () {
+      cargando(false); delete enCurso[clave];
+      if (escribe && --escrituras <= 0) { escrituras = 0; document.body.classList.remove('guardando'); }
+    };
+    var envio = escribe ? Object.assign({}, datos || {}, { _sol: Date.now().toString(36) + Math.random().toString(36).slice(2, 10) }) : datos;
+    var p = API.llamar(accion, envio).then(function (r) { fin(); return r; }, function (e) {
+      fin();
       if (e.sesion) { S.sesion = null; pantallaAcceso(e.message); }
       throw e;
     });
+    enCurso[clave] = p;
+    return p;
   }
   function accion(nombreAccion, datos, exito) {
     return llamar(nombreAccion, datos).then(function (r) {
@@ -160,6 +174,7 @@
       '<div class="cuerpo">' + cuerpo + '</div>' + (pie ? '<footer>' + pie + '</footer>' : '') + '</div>';
     document.body.appendChild(v);
     if ($('.cerrar', v)) $('.cerrar', v).onclick = cerrarModal;
+    $$('[data-cerrar]', v).forEach(function (b) { b.onclick = cerrarModal; });
     v.addEventListener('mousedown', function (e) { if (e.target === v) cerrarModal(); });
     v._foco = foco;
     var f = $(opciones.lado ? '.cerrar' : 'input,select,textarea', v); if (f) setTimeout(function () { f.focus(); }, 30);
@@ -184,6 +199,23 @@
   // ---------------------------------------------------------------------------
   var LOGO = '<span class="logo-marca"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></span>';
 
+  // Sello del Departamento de Ingeniería (el mismo de las otras apps internas de MCL)
+  var G_LOGO = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+  function sello() {
+    var rev = (typeof VERSION_APP !== 'undefined' ? VERSION_APP : '1.0').split('.').slice(0, 2).join('.');
+    return '<footer class="sello" aria-label="Créditos"><button type="button" class="sello-in" data-sello title="Departamento de Ingeniería · MCL Logística">' +
+      '<svg class="engr" viewBox="0 0 60 50" width="58" height="46" aria-hidden="true"><g transform="translate(0 9)"><path class="g1" fill-rule="evenodd" d="M34.78 17.42 L38.89 17.92 L38.89 22.08 L34.78 22.58 L33.47 26.60 L36.50 29.41 L34.05 32.79 L30.44 30.77 L27.02 33.26 L27.82 37.32 L23.85 38.61 L22.11 34.85 L17.89 34.85 L16.15 38.61 L12.18 37.32 L12.98 33.26 L9.56 30.77 L5.95 32.79 L3.50 29.41 L6.53 26.60 L5.22 22.58 L1.11 22.08 L1.11 17.92 L5.22 17.42 L6.53 13.40 L3.50 10.59 L5.95 7.21 L9.56 9.23 L12.98 6.74 L12.18 2.68 L16.15 1.39 L17.89 5.15 L22.11 5.15 L23.85 1.39 L27.82 2.68 L27.02 6.74 L30.44 9.23 L34.05 7.21 L36.50 10.59 L33.47 13.40 Z M26.00 20.00 A6 6 0 1 0 14.00 20.00 A6 6 0 1 0 26.00 20.00 Z"/></g><g transform="translate(30 1.5)"><path class="g2" fill-rule="evenodd" d="M22.21 10.68 L25.35 11.04 L25.35 14.96 L22.21 15.32 L20.56 18.76 L22.23 21.43 L19.17 23.87 L16.93 21.65 L13.21 22.50 L12.16 25.47 L8.35 24.60 L8.69 21.46 L5.71 19.09 L2.72 20.12 L1.03 16.59 L3.69 14.91 L3.69 11.09 L1.03 9.41 L2.72 5.88 L5.71 6.91 L8.69 4.54 L8.35 1.40 L12.16 0.53 L13.21 3.50 L16.93 4.35 L19.17 2.13 L22.23 4.57 L20.56 7.24 Z M16.60 13.00 A3.6 3.6 0 1 0 9.40 13.00 A3.6 3.6 0 1 0 16.60 13.00 Z"/></g></svg>' +
+      '<span class="sello-txt"><span class="sello-k">Hecho en casa por</span><b>Departamento de Ingeniería</b><span class="sello-m">MCL Logística · <i>Integra · Optimiza · Crece</i></span></span>' +
+      '<span class="sello-rev" aria-hidden="true"><span>PROYECTO</span><b>VENCIMIENTOS FISCALES</b><span>REV ' + h(rev) + ' · 2026</span></span></button></footer>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-sello]');
+    if (!b) return;
+    b.classList.add('rapido');
+    setTimeout(function () { b.classList.remove('rapido'); }, 1600);
+    toast('⚙ Departamento de Ingeniería · MCL Logística — hecho con precisión');
+  });
+
   function arteAcceso(empresa) {
     return '<div class="acceso-arte"><div class="logo" style="color:#fff">' + LOGO + '<span id="acceso-empresa">' + h(empresa || 'Vencimientos fiscales') + '</span></div>' +
       '<div><h2>Ninguna declaración se nos pasa.</h2><p>Alertas, calendario y control de cumplimiento de las obligaciones ante Hacienda y demás instituciones, en un solo lugar.</p>' +
@@ -202,18 +234,25 @@
         '<div class="aviso-demo">Datos de ejemplo guardados solo en este navegador. Los correos que se enviarían aparecen en <b>Correos (demo)</b>.</div>' +
         '<div class="demo-lista">' + API.equipoDemo().map(function (u) {
           return '<button class="demo-usuario" data-email="' + h(u.email) + '">' + avatarLibre(u) + '<span class="txt"><b>' + h(u.nombre) + '</b><br><span class="muted peq">' + h(R.ROLES[u.rol].nombre) + '</span></span>' + ico('flecha', 16) + '</button>';
-        }).join('') + '</div><p class="muted peq mt" style="text-align:center"><a href="manual.html" target="_blank" rel="noopener">Ver el manual de uso</a></p></div></div></div>';
+        }).join('') + '</div>' +
+        '<div class="o-sep"><span>en la app real</span></div><button type="button" class="btn-google" id="gdemo">' + G_LOGO + 'Continuar con Google</button>' +
+        '<p class="muted peq mt" style="text-align:center"><a href="manual.html" target="_blank" rel="noopener">Ver el manual de uso</a></p>' + sello() + '</div></div></div>';
       $$('.demo-usuario').forEach(function (b) { b.onclick = function () { API.entrarDemo(b.dataset.email); iniciar(); }; });
+      $('#gdemo').onclick = function () {
+        modal('Continuar con Google', '<p>En la app instalada, este botón abre la ventana oficial de Google para elegir la cuenta del trabajo. La app solo recibe el correo verificado por Google (nunca la contraseña) y entra si ese correo está registrado en <b>Equipo y roles</b>.</p><p class="muted peq">En esta demostración, elige un perfil de la lista.</p>',
+          '<button class="btn primario" data-cerrar>Entendido</button>');
+      };
       return;
     }
     raiz.innerHTML = '<div class="acceso">' + arteAcceso() + '<div class="acceso-panel"><div class="acceso-caja anim">' +
       '<h1>Bienvenido</h1><p class="sub">Entra con tu correo de trabajo. Solo el equipo registrado tiene acceso.</p>' +
       (mensaje ? '<div class="aviso-demo">' + h(mensaje) + '</div>' : '') +
+      '<div id="g"></div>' +
       '<form id="f1" class="form"><div class="campo"><label for="em">Correo de trabajo</label><input id="em" type="email" required autocomplete="email" placeholder="nombre@empresa.com"></div>' +
       '<button class="btn primario grande" type="submit">Enviarme un código ' + ico('flecha', 16) + '</button></form>' +
       '<form id="f2" class="form oculto"><div class="aviso-info">' + ico('correo') + '<span id="msg2"></span></div><div class="campo"><label for="cod">Código de 6 dígitos</label><input id="cod" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required style="font-size:22px;letter-spacing:8px;text-align:center"></div>' +
       '<button class="btn primario grande" type="submit">Entrar</button><button class="btn enlace" type="button" id="otro">Usar otro correo</button></form>' +
-      '<div id="g" class="mt"></div><p class="muted peq mt" style="text-align:center">¿Primera vez? <a href="manual.html" target="_blank" rel="noopener">Lee el manual de uso</a></p></div></div></div>';
+      '<p class="muted peq mt" style="text-align:center">¿Primera vez? <a href="manual.html" target="_blank" rel="noopener">Lee el manual de uso</a></p>' + sello() + '</div></div></div>';
     var email = '';
     $('#f1').onsubmit = function (e) {
       e.preventDefault(); email = $('#em').value.trim();
@@ -240,8 +279,10 @@
             llamar('loginGoogle', { credential: resp.credential }).then(function (r) { API.guardarToken(r.token); iniciar(); }).catch(function (er) { toast(er.message, true); });
           }
         });
-        $('#g').innerHTML = '<p class="muted peq" style="text-align:center">o</p><div id="gbtn" style="display:flex;justify-content:center"></div>';
-        google.accounts.id.renderButton($('#gbtn'), { theme: 'outline', size: 'large', text: 'signin_with', locale: 'es' });
+        $('#g').innerHTML = '<div id="gbtn" class="gbtn"></div><div class="o-sep"><span>o recibe un código en tu correo</span></div>';
+        var ancho = Math.min(400, Math.max(240, ($('#g').offsetWidth || 360)));
+        google.accounts.id.renderButton($('#gbtn'), { theme: 'filled_blue', size: 'large', text: 'continue_with', shape: 'pill', width: ancho, locale: 'es' });
+        var f1b = $('#f1 .btn.primario'); if (f1b) f1b.classList.remove('primario');
       };
       document.head.appendChild(s);
     }).catch(function () { /* sin conexión: queda el código por correo */ });
@@ -312,13 +353,13 @@
       '<div class="pie">' + avatar(u.email) + '<div style="flex:1"><b>' + h(u.nombre) + '</b>' + h(u.rolNombre) + (u.adminSistema ? ' · Admin' : '') + '<br><button id="salir">' + (API.demo ? 'Cambiar de perfil' : 'Cerrar sesión') + '</button></div></div></aside>' +
       '<main class="principal">' + (API.demo ? '<div class="franja-demo">' + ico('rayo', 15) + 'Demostración con datos de ejemplo. <button id="dtarea">Simular la tarea diaria (avisos y escalamientos)</button><button id="dreset">Reiniciar datos</button></div>' : '') +
       '<div class="barra"><button class="btn menu-movil" id="mm" aria-label="Abrir menú">' + ico('menu') + '</button><div><h2>' + VISTAS[S.vista].t + '</h2><div class="sub">' + h(R.formatoLargo(hoy()).replace(/^./, function (c) { return c.toUpperCase(); })) + '</div></div><div class="acciones" id="acc"></div></div>' +
-      '<div class="contenido anim" id="cont"></div></main></div>';
+      '<div class="contenido anim" id="cont"></div>' + sello() + '</main></div>';
     $$('.nav button').forEach(function (b) { b.onclick = function () { ir(b.dataset.v); }; });
     $('#salir').onclick = function () { API.salir(); S.sesion = null; S.vista = 'panel'; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* sin historial */ } pantallaAcceso(); };
     $('#mm').onclick = function () { $('#lat').classList.toggle('abierto'); };
     $('#bus').onclick = abrirBuscador;
     if (API.demo) {
-      $('#dtarea').onclick = function () { var r = API.tareaDiariaDemo(); toast('Tarea diaria: ' + r.correos + ' correo(s) y ' + r.escalamientos + ' escalamiento(s). Míralos en Correos (demo).'); recargar(); };
+      $('#dtarea').onclick = function () { var r = API.tareaDiariaDemo(); toast(r.omitido ? 'Tarea diaria: ' + r.omitido + ' (en la app real corre sola cada día a las 6:00 a. m.)' : 'Tarea diaria: ' + r.correos + ' correo(s), uno por persona. Míralos en Correos (demo).'); recargar(); };
       $('#dreset').onclick = function () { confirmar('¿Reiniciar los datos de demostración?', function () { API.reiniciarDemo(); recargar(); toast('Datos reiniciados'); }); };
     }
     VISTAS_PINTAR[S.vista]($('#cont'), $('#acc'));

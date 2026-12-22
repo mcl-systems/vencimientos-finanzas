@@ -129,3 +129,6 @@ Si cambias `reglas.js`, `catalogo.js` o `nucleo.js`, ejecuta `npm run sync` para
 - Los eventos de calendario se crean con **60 días de anticipación** (configurable) para no saturar los calendarios.
 - Los plazos marcados **Verificar** y los feriados de 2027 son provisionales. Confírmalos cuando Hacienda publique el Calendario Tributario 2027.
 - Las fechas del catálogo base salen del [Calendario Tributario 2026 del Ministerio de Hacienda](https://www.mh.gob.sv/wp-content/uploads/2025/12/Calendario-Tributario-2026.pdf). Pueden cambiar si la Asamblea Legislativa modifica los plazos.
+
+---
+Desarrollado por el **Departamento de Ingeniería** · MCL Logística · *Integra · Optimiza · Crece*

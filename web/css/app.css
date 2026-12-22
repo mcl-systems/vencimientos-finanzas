@@ -450,3 +450,37 @@ table.tabla { width: 100%; border-collapse: collapse; }
 .flujo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
 .flujo .chip { font-size: 12.5px; }
 .flujo .sep { color: var(--tinta-3); }
+
+/* Sello del Departamento de Ingeniería (igual en todas las apps internas de MCL) */
+.sello{display:flex;justify-content:center;padding:22px 16px 28px}
+.sello-in{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:14px;padding:10px 16px 10px 12px;border-radius:14px;color:#dce6ee;max-width:100%;
+ background:linear-gradient(rgb(197 247 12/.07) 1px,transparent 1px) 0 0/12px 12px,linear-gradient(90deg,rgb(197 247 12/.07) 1px,transparent 1px) 0 0/12px 12px,linear-gradient(135deg,#043754,#06283d);
+ border:1px solid #0d4a6e;box-shadow:inset 0 0 0 1px rgb(255 255 255/.04),0 6px 18px rgb(4 55 84/.18);transition:transform .2s,box-shadow .2s}
+.sello-in:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 1px rgb(255 255 255/.05),0 10px 24px rgb(4 55 84/.28)}
+.sello-in:focus-visible{outline:3px solid #c5f70c;outline-offset:3px}
+.engr{flex:none;overflow:visible}.engr .g1{fill:#c5f70c}.engr .g2{fill:#8ec5ef}
+.engr .g1,.engr .g2{transform-box:fill-box;transform-origin:center}
+.sello-in:hover .g1{animation:girar 6s linear infinite}.sello-in:hover .g2{animation:girar 4.2s linear infinite reverse}
+.sello-in.rapido .g1{animation:girar .7s linear infinite}.sello-in.rapido .g2{animation:girar .49s linear infinite reverse}
+@keyframes girar{to{transform:rotate(360deg)}}
+.sello-txt{display:flex;flex-direction:column;line-height:1.2;min-width:0}.sello-k{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#8ec5ef}
+.sello-txt b{font-size:15px;color:#fff;letter-spacing:.01em}.sello-m{font-size:11.5px;color:#b7c6d3;margin-top:2px}.sello-m i{font-style:normal;color:#c5f70c;font-weight:700}
+.sello-rev{display:flex;flex-direction:column;align-items:flex-start;gap:1px;margin-left:6px;padding-left:14px;border-left:1px dashed rgb(197 247 12/.45);font:10px/1.25 ui-monospace,Consolas,monospace;color:#8ec5ef;letter-spacing:.06em}
+.sello-rev b{color:#fff;font-size:10.5px}
+@media(prefers-reduced-motion:reduce){.sello-in:hover .g1,.sello-in:hover .g2,.sello-in.rapido .g1,.sello-in.rapido .g2{animation:none}.sello-in:hover{transform:none}}
+@media(max-width:600px){.sello{padding-bottom:24px}.sello-rev{display:none}.sello-in{gap:10px}.engr{width:46px;height:36px}}
+@media print{.sello{display:none}}
+.sello-in{text-align:left}
+.acceso-caja .sello{padding:26px 0 0}
+.principal .sello{padding:8px 32px 36px;justify-content:center}
+/* Botón de Google y separador */
+.gbtn{display:flex;justify-content:center;min-height:44px}
+.o-sep{display:flex;align-items:center;gap:10px;margin:18px 0 14px;color:var(--suave,#7b8794);font-size:12.5px}
+.o-sep::before,.o-sep::after{content:"";flex:1;height:1px;background:var(--linea,#e4e7eb)}
+.btn-google{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;border-radius:999px;border:1px solid #dadce0;background:#fff;color:#3c4043;font-weight:600;font-size:14.5px;transition:background .15s,box-shadow .15s}
+.btn-google:hover{background:#f8faff;box-shadow:0 1px 3px rgba(60,64,67,.2)}
+.btn-google:focus-visible{outline:3px solid #8ec5ef;outline-offset:2px}
+/* Mientras se guarda, los botones de acción no aceptan un segundo clic */
+body.guardando .btn.primario,body.guardando .btn.peligro,body.guardando [data-rapida]{pointer-events:none;opacity:.6;cursor:progress}
+body.guardando{cursor:progress}
+.acceso-caja .sello-rev{display:none}.acceso-caja .sello-in{width:100%;justify-content:center}

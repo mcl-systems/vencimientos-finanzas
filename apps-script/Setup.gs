@@ -50,6 +50,13 @@ function instalar() {
   try { carpetaOk = !!(cfg.CARPETA_ID && DriveApp.getFolderById(cfg.CARPETA_ID)); } catch (e) { carpetaOk = false; }
   if (!carpetaOk) ponerConfig('CARPETA_ID', DriveApp.createFolder('Comprobantes · Vencimientos fiscales').getId());
   NUCLEO_ = null;
+  // repara: celdas de la hoja Vencimientos en formato texto y vencimientos repetidos
+  var hv = libro_().getSheetByName('Vencimientos');
+  // (solo las filas vacías: las que ya tienen datos se dejan como están)
+  if (hv && hv.getMaxRows() > hv.getLastRow()) hv.getRange(hv.getLastRow() + 1, 1, hv.getMaxRows() - hv.getLastRow(), Math.max(hv.getLastColumn(), TABLAS.Vencimientos.columnas.length)).setNumberFormat('@');
+  var repetidos = 0;
+  try { repetidos = nucleo_().depurarDuplicados(); } catch (e) { console.log(e); }
+  NUCLEO_ = null;
 
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'tareaDiaria') ScriptApp.deleteTrigger(t);
@@ -57,7 +64,8 @@ function instalar() {
   ScriptApp.newTrigger('tareaDiaria').timeBased().everyDays(1).atHour(6).inTimezone(ZONA).create();
 
   var msg = 'Instalación lista.\n\n• Usuario administrador: ' + yo + ' (Gerente de Finanzas)\n• Catálogo base, feriados 2026–2027 y configuración cargados\n' +
-    '• Calendario "Vencimientos fiscales" y carpeta de comprobantes creados\n• Tarea diaria programada a las 6:00 a. m.\n\n' +
+    '• Calendario "Vencimientos fiscales" y carpeta de comprobantes creados\n• Tarea diaria programada a las 6:00 a. m. (una sola)\n' +
+    (repetidos ? '• Vencimientos repetidos eliminados: ' + repetidos + '\n' : '') + '\n' +
     'Siguiente paso: Implementar → Nueva implementación → Aplicación web (Ejecutar como: Yo · Acceso: Cualquier usuario) y copia la URL /exec en web/js/config.js.';
   if (ui) ui.alert(msg); else console.log(msg);
 }
@@ -75,6 +83,12 @@ function tareaDiaria() {
   try {
     var r = nucleo_().tareaDiaria();
     console.log(JSON.stringify(r));
+    try {
+      // si se ejecutó desde el menú, se muestra el resultado
+      SpreadsheetApp.getUi().alert(r.omitido ? 'Tarea diaria: ' + r.omitido + '\n\nSe revisó el calendario (eventos actualizados: ' + ((r.calendario || {}).sincronizados || 0) + ').' :
+        'Tarea diaria lista.\n\nCorreos enviados: ' + r.correos + (r.errores ? ' · con error: ' + r.errores : '') + '\nRepetidos eliminados: ' + (r.duplicados || 0) +
+        '\nEventos de calendario actualizados: ' + ((r.calendario || {}).sincronizados || 0));
+    } catch (e) { /* disparador automático: sin interfaz */ }
     return r;
   } finally {
     lock.releaseLock();

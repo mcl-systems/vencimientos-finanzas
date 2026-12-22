@@ -40,6 +40,21 @@ function crearEfectosGoogle_() {
       guardar: function (e) {
         var cal = calendario(), ev = null;
         if (e.eventoId) { try { ev = cal.getEventById(e.eventoId); } catch (err) { ev = null; } }
+        if (e.ref) {
+          // busca eventos de ese día creados para el mismo vencimiento: reutiliza uno y borra los repetidos
+          var marca = 'Ref: ' + e.ref, mismos = [];
+          try {
+            var dias = [fechaLocal(e.fecha)];
+            if (ev) { var ini = ev.getAllDayStartDate && ev.getAllDayStartDate(); if (ini) dias.push(ini); }
+            dias.forEach(function (d) {
+              cal.getEventsForDay(d).forEach(function (x) {
+                if (String(x.getDescription() || '').indexOf(marca) >= 0 && !mismos.some(function (y) { return y.getId() === x.getId(); })) mismos.push(x);
+              });
+            });
+          } catch (err) { mismos = []; }
+          if (!ev && mismos.length) ev = mismos[0];
+          mismos.forEach(function (x) { if (ev && x.getId() !== ev.getId()) { try { x.deleteEvent(); } catch (err) { /* ya no existe */ } } });
+        }
         if (!ev) {
           ev = cal.createAllDayEvent(e.titulo, fechaLocal(e.fecha), {
             description: e.descripcion, guests: e.invitados.join(','), sendInvites: true
@@ -52,10 +67,10 @@ function crearEfectosGoogle_() {
           e.invitados.forEach(function (g) { if (actuales.indexOf(g.toLowerCase()) < 0) ev.addGuest(g); });
           actuales.forEach(function (g) { if (!e.invitados.some(function (x) { return x.toLowerCase() === g; })) ev.removeGuest(g); });
         }
+        // un solo recordatorio en pantalla (9:00 a. m. del día anterior); los correos los manda la app,
+        // así no llegan avisos dobles por correo y por calendario
         ev.removeAllReminders();
-        ev.addPopupReminder(15 * 60);        // 9:00 a. m. del día anterior
-        ev.addPopupReminder(15 * 60 + 1440); // 9:00 a. m. de dos días antes
-        ev.addEmailReminder(15 * 60 + 1440);
+        ev.addPopupReminder(15 * 60);
         ev.setGuestsCanSeeGuests(true);
         return ev.getId();
       },

@@ -26,7 +26,7 @@ function crearGoogle(hoyISO) {
       getDataRange: () => ({ getValues: () => h.datos() }),
       appendRow(f) { h.celdas.push(f.slice()); },
       deleteRow(i) { h.celdas.splice(i - 1, 1); },
-      setFrozenRows() {}, getMaxRows: () => 1000, getLastRow: () => h.celdas.length
+      setFrozenRows() {}, getMaxRows: () => Math.max(1000, h.celdas.length), insertRowsAfter() {}, getLastRow: () => h.celdas.length, getLastColumn: () => Math.max(0, ...h.celdas.map((f) => (f || []).length))
     };
     return h;
   }
@@ -70,13 +70,14 @@ function crearGoogle(hoyISO) {
       getCalendarById: (id) => id !== 'CAL1' ? null : {
         createAllDayEvent(titulo, fecha, o) {
           const id = 'EV' + Object.keys(eventos).length;
-          const ev = { id, titulo, fecha, invitados: o.guests.split(','), recordatorios: [],
-            getId: () => id, setTitle(t) { ev.titulo = t; }, setDescription() {}, setAllDayDate(f) { ev.fecha = f; },
+          const ev = { id, titulo, fecha, descripcion: o.description || '', invitados: o.guests.split(','), recordatorios: [],
+            getId: () => id, setTitle(t) { ev.titulo = t; }, setDescription(d) { ev.descripcion = d; }, getDescription: () => ev.descripcion, setAllDayDate(f) { ev.fecha = f; }, getAllDayStartDate: () => ev.fecha,
             getGuestList: () => ev.invitados.map((e) => ({ getEmail: () => e })), addGuest(e) { ev.invitados.push(e); }, removeGuest(e) { ev.invitados = ev.invitados.filter((x) => x !== e); },
             removeAllReminders() { ev.recordatorios = []; }, addPopupReminder(m) { ev.recordatorios.push(m); }, addEmailReminder() {}, setGuestsCanSeeGuests() {}, deleteEvent() { delete eventos[id]; } };
           eventos[id] = ev; return ev;
         },
-        getEventById: (id) => eventos[id] || null
+        getEventById: (id) => eventos[id] || null,
+        getEventsForDay: (d) => Object.values(eventos).filter((e) => e.fecha.getTime() === d.getTime())
       }
     },
     DriveApp: (() => {
@@ -156,7 +157,7 @@ test('Apps Script: instalación, acceso por código, acciones y tarea diaria', (
   assert.ok(re.ok, re.error);
   const ev = Object.values(a.eventos).find((e) => /F-07/.test(e.titulo));
   assert.deepEqual(ev.invitados.filter(Boolean), []); // modo COMPARTIDO: sin invitaciones
-  assert.deepEqual(ev.recordatorios, [900, 2340]);
+  assert.deepEqual(ev.recordatorios, [900]); // un solo recordatorio: sin avisos dobles
   const pr = a.post('cambiarEstado', { id: f07.id, accion: 'PRESENTAR', fecha: '2026-02-06', comprobante: { nombre: 'acuse.pdf', mime: 'application/pdf', base64: Buffer.from('pdf').toString('base64') } }, tk);
   assert.ok(pr.ok, pr.error);
   assert.match(pr.resultado.vencimiento.comprobanteUrl, /drive\.google\.com/);
@@ -199,3 +200,42 @@ test('Apps Script: instalación, acceso por código, acciones y tarea diaria', (
   assert.ok(t && t.calendario); // los avisos de hoy ya salieron en la corrida anterior
   assert.ok(a.post('bitacora', {}, tk).resultado.some((b) => b.accion === 'Tarea diaria'));
 });
+
+test('Apps Script: doble clic no repite la acción y el calendario no duplica eventos', () => {
+  const a = cargar('2026-02-06');
+  a.ctx.instalar();
+  a.post('solicitarCodigo', { email: 'admin@empresa.com' });
+  const codigo = a.correos.at(-1).subject.match(/(\d{6})/)[1];
+  const tk = a.post('verificarCodigo', { email: 'admin@empresa.com', codigo }).resultado.token;
+  a.post('generarVencimientos', { anio: 2026 }, tk);
+  const total = () => a.post('datos', {}, tk).resultado.vencimientos.length;
+  const antes = total();
+  // la misma solicitud llega dos veces (doble clic o red lenta)
+  a.correos.length = 0;
+  const datos = { obligacionId: 'OB-F07', fechaVence: '2026-03-20', etiqueta: 'Extra', _sol: 'abc123' };
+  const r1 = a.post('crearVencimiento', { ...datos }, tk), r2 = a.post('crearVencimiento', { ...datos }, tk);
+  assert.ok(r1.ok && r2.ok, r1.error || r2.error);
+  assert.equal(r1.resultado.id, r2.resultado.id);
+  assert.equal(total(), antes + 1);
+  // otra solicitud distinta con los mismos datos se rechaza por repetida
+  assert.match(a.post('crearVencimiento', { ...datos, _sol: 'otro' }, tk).error, /Ya existe/);
+  // los periodos se guardan como texto (no se convierten en fecha)
+  const hv = a.libro.hojas.find((h) => h.nombre === 'Vencimientos');
+  assert.ok(hv.celdas.slice(1).every((f) => typeof f[2] === 'string'));
+  // si se pierde el ID del evento, se reutiliza el que ya existe en el calendario (no se crea otro)
+  const v = a.post('datos', {}, tk).resultado.vencimientos.find((x) => x.etiqueta === 'Extra');
+  const eventosAntes = Object.keys(a.eventos).length;
+  const fila = hv.celdas.findIndex((f) => f[0] === v.id);
+  const enc = hv.celdas[0];
+  hv.celdas[fila][enc.indexOf('eventoId')] = ''; hv.celdas[fila][enc.indexOf('eventoFirma')] = '';
+  a.ctx.NUCLEO_ = null;
+  a.ctx.nucleo_().sincronizarCalendario(500);
+  assert.equal(Object.keys(a.eventos).length, eventosAntes);
+  // tarea diaria dos veces el mismo día: la segunda no envía nada
+  a.ctx.tareaDiaria();
+  a.correos.length = 0;
+  const t2 = a.ctx.tareaDiaria();
+  assert.equal(a.correos.length, 0);
+  assert.match(t2.omitido, /ya se habían enviado/);
+});
+

@@ -131,23 +131,84 @@ test('tarea diaria: avisos 5/2/1/0 y escalamiento por niveles, sin repetir', () 
   const id = e.datos.Vencimientos[0].id;
   e.nucleo.ejecutar('reasignar', 'coord@empresa.com', { id, responsable: 'ana@empresa.com', suplente: 'luis@empresa.com' });
   const correr = (hoy) => { e.hoy = hoy; e.correos.length = 0; e.nucleo.tareaDiaria(); return e.correos.map((c) => ({ asunto: c.asunto, para: c.para.join(',') })); };
+  const de = (c, email) => c.filter((x) => x.para === email);
   assert.equal(correr('2026-02-06').length, 0); // faltan 7 días
-  let c = correr('2026-02-08'); // faltan 5
-  assert.equal(c.length, 1); assert.match(c[0].asunto, /vence en 5 días/); assert.equal(c[0].para, 'ana@empresa.com,luis@empresa.com');
+  let c = correr('2026-02-08'); // faltan 5: un correo para cada quien
+  assert.equal(c.length, 2); assert.ok(c.every((x) => /vence en 5 días/.test(x.asunto)));
+  assert.deepEqual(c.map((x) => x.para).sort(), ['ana@empresa.com', 'luis@empresa.com']);
   c = correr('2026-02-09'); // lunes: solo el resumen semanal (sin aviso repetido)
   assert.ok(c.length > 0 && c.every((x) => /^Resumen semanal/.test(x.asunto)));
-  assert.ok(c.some((x) => x.para === 'ana@empresa.com') && c.some((x) => x.para === 'gg@empresa.com'));
-  c = correr('2026-02-12'); // mañana: aviso + escalamiento a coordinación
-  assert.equal(c.length, 2);
-  assert.ok(c.some((x) => /vence mañana/.test(x.asunto)));
-  assert.ok(c.some((x) => /Escalamiento/.test(x.asunto) && x.para === 'coord@empresa.com,coord2@empresa.com'));
+  assert.ok(de(c, 'ana@empresa.com').length === 1 && de(c, 'gg@empresa.com').length === 1);
+  c = correr('2026-02-12'); // mañana: aviso al equipo + escalamiento a coordinación
+  assert.ok(/vence mañana/.test(de(c, 'ana@empresa.com')[0].asunto));
+  assert.ok(/Escalamiento/.test(de(c, 'coord@empresa.com')[0].asunto) && de(c, 'coord2@empresa.com').length === 1);
   c = correr('2026-02-13');
-  assert.ok(c.some((x) => /vence HOY/.test(x.asunto)));
-  assert.ok(c.some((x) => /Escalamiento/.test(x.asunto) && x.para === 'gf@empresa.com'));
+  assert.ok(/vence HOY/.test(de(c, 'ana@empresa.com')[0].asunto));
+  assert.ok(/Escalamiento/.test(de(c, 'gf@empresa.com')[0].asunto));
   c = correr('2026-02-14');
-  assert.ok(c.some((x) => /Vencida/.test(x.asunto)));
-  assert.ok(c.some((x) => /Escalamiento/.test(x.asunto) && x.para === 'gg@empresa.com'));
+  assert.ok(/Vencida/.test(de(c, 'ana@empresa.com')[0].asunto));
+  assert.ok(/Escalamiento/.test(de(c, 'gg@empresa.com')[0].asunto));
   assert.equal(correr('2026-02-15').length, 0);
+  // nadie recibe más de un correo por día
+  ['2026-02-08', '2026-02-12', '2026-02-13'].forEach((d) => {
+    e.datos.Vencimientos.forEach((v) => { v.avisos = ''; });
+    e.datos.Config = e.datos.Config.filter((x) => x.clave !== '_ULTIMA_TAREA');
+    const cc = correr(d);
+    assert.equal(new Set(cc.map((x) => x.para)).size, cc.length, 'un solo correo por persona el ' + d);
+  });
+});
+
+test('correos dobles: la tarea diaria repetida el mismo día no reenvía, y la responsable que también coordina recibe uno solo', () => {
+  const e = entornoConEquipo('2026-02-12');
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026 });
+  e.datos.Vencimientos = e.datos.Vencimientos.filter((x) => x.obligacionId === 'OB-F07' && x.periodo === '2026-01'); // vence mañana
+  e.nucleo.ejecutar('reasignar', 'gf@empresa.com', { id: e.datos.Vencimientos[0].id, responsable: 'coord@empresa.com', suplente: '' });
+  // además, dos obligaciones que vencen mañana: todo en un solo correo
+  const otro = { ...e.datos.Vencimientos[0], id: 'V-otro', obligacionId: 'OB-F14', periodo: '2026-01', etiqueta: 'Enero 2026', avisos: '' };
+  e.datos.Vencimientos.push(otro);
+  e.correos.length = 0;
+  e.nucleo.tareaDiaria();
+  const paraCoord = e.correos.filter((m) => m.para.includes('coord@empresa.com'));
+  assert.equal(paraCoord.length, 1, 'aviso y escalamiento llegan juntos');
+  assert.match(paraCoord[0].asunto, /2 vencimientos por atender/);
+  assert.match(paraCoord[0].html, /A tu cargo/);
+  assert.match(paraCoord[0].html, /Departamento de Ingeniería/);
+  assert.doesNotMatch(paraCoord[0].html, /Para tu seguimiento/); // ya son suyas: no se repiten
+  assert.equal(e.correos.filter((m) => m.para.includes('coord2@empresa.com')).length, 1);
+  // se vuelve a ejecutar el mismo día (menú "Ejecutar tarea diaria ahora"): no sale nada
+  e.correos.length = 0;
+  const r = e.nucleo.tareaDiaria();
+  assert.equal(e.correos.length, 0);
+  assert.match(r.omitido, /ya se habían enviado/);
+  // el valor interno no aparece en la configuración editable
+  assert.ok(!e.nucleo.ejecutar('datos', 'gf@empresa.com').config.some((x) => x.clave.startsWith('_')));
+});
+
+test('vencimientos repetidos: se eliminan sin reenviar avisos y no se pueden crear dos iguales', () => {
+  const e = entornoConEquipo('2026-02-06');
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026 });
+  e.datos.Vencimientos = e.datos.Vencimientos.filter((x) => x.obligacionId === 'OB-F07' && x.periodo === '2026-01');
+  const v = e.datos.Vencimientos[0];
+  v.avisos = 'A5'; v.eventoId = 'EV-a'; e.eventos['EV-a'] = {};
+  // copia como la que dejaba una hoja que convertía "2026-01" en fecha
+  e.datos.Vencimientos.push({ ...v, id: 'V-dup', periodo: '2026-01-01', avisos: '', eventoId: 'EV-b', creadoEn: '2026-02-07T00:00:00' });
+  e.eventos['EV-b'] = {};
+  e.hoy = '2026-02-11';
+  e.correos.length = 0;
+  const r = e.nucleo.tareaDiaria();
+  assert.equal(r.duplicados, 1);
+  assert.equal(e.datos.Vencimientos.length, 1);
+  assert.ok(!e.eventos['EV-b'] && e.eventos['EV-a'], 'se borra el evento repetido del calendario');
+  assert.equal(e.correos.filter((m) => /vence en 2 días/.test(m.asunto)).length, e.correos.filter((m) => /vence en 2 días/.test(m.asunto)).length);
+  assert.equal(new Set(e.correos.map((m) => m.para.join())).size, e.correos.length);
+  // la generación no vuelve a crear el que ya existe por fecha
+  e.datos.Vencimientos[0].periodo = '2026-01-01';
+  assert.equal(e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2026, obligacionIds: ['OB-F07'], incluirPasados: true }).creados, 11);
+  // crear a mano uno igual se rechaza (doble clic)
+  assert.throws(() => e.nucleo.ejecutar('crearVencimiento', 'coord@empresa.com', { obligacionId: 'OB-F07', fechaVence: '2026-02-13' }), /Ya existe/);
+  const ok = e.nucleo.ejecutar('crearVencimiento', 'coord@empresa.com', { obligacionId: 'OB-F07', fechaVence: '2026-02-20', etiqueta: 'Complementaria' });
+  assert.ok(ok.id);
+  assert.throws(() => e.nucleo.ejecutar('crearVencimiento', 'coord@empresa.com', { obligacionId: 'OB-F07', fechaVence: '2026-02-20', etiqueta: 'Complementaria' }), /Ya existe/);
 });
 
 test('delegación temporal: quien cubre recibe avisos y puede ejecutar', () => {
@@ -162,7 +223,7 @@ test('delegación temporal: quien cubre recibe avisos y puede ejecutar', () => {
   assert.equal(e.nucleo.ejecutar('datos', 'luis@empresa.com').vencimientos.length, 1);
   e.correos.length = 0;
   e.nucleo.tareaDiaria();
-  assert.equal(e.correos[0].para.join(','), 'ana@empresa.com,luis@empresa.com');
+  assert.deepEqual(e.correos.map((c) => c.para.join(',')).filter((x) => /ana|luis/.test(x)).sort(), ['ana@empresa.com', 'luis@empresa.com']);
   e.nucleo.ejecutar('cambiarEstado', 'luis@empresa.com', { id, accion: 'PRESENTAR', comprobante: { nombre: 'a.pdf', mime: 'application/pdf', base64: 'QQ==' } });
   e.hoy = '2026-02-21';
   assert.equal(e.nucleo.ejecutar('datos', 'luis@empresa.com').vencimientos.length, 0); // terminó la delegación
@@ -257,8 +318,11 @@ test('escalamiento atrasado: un solo correo a todos los niveles pendientes', () 
   e.correos.length = 0;
   e.nucleo.tareaDiaria();
   const esc = e.correos.filter((c) => /Escalamiento/.test(c.asunto));
-  assert.equal(esc.length, 1);
-  assert.deepEqual(esc[0].para.sort(), ['coord2@empresa.com', 'coord@empresa.com', 'gf@empresa.com', 'gg@empresa.com']);
+  assert.deepEqual(esc.map((c) => c.para.join()).sort(), ['coord2@empresa.com', 'coord@empresa.com', 'gg@empresa.com']); // uno por persona
+  // la gerencia de finanzas es la responsable: recibe un solo correo (el de vencida), sin escalamiento repetido
+  assert.deepEqual(e.correos.filter((c) => c.para.includes('gf@empresa.com')).map((c) => c.asunto), [e.correos.find((c) => c.para.includes('gf@empresa.com')).asunto]);
+  assert.match(e.correos.find((c) => c.para.includes('gf@empresa.com')).asunto, /Vencida/);
+  assert.match(esc[0].html, /Coordinación, Gerencia de Finanzas, Gerencia General/);
 });
 
 
@@ -373,6 +437,7 @@ test('al compartir el calendario, cada persona nueva recibe el enlace para agreg
   e.nucleo.ejecutar('guardarConfig', 'gf@empresa.com', { valores: {} });
   e.datos.Config.find((c) => c.clave === 'CALENDARIO_ID').valor = 'cal123@group.calendar.google.com';
   e.compartidoCon = []; // como si el calendario aún no se hubiera compartido con nadie
+  e.datos.Config = e.datos.Config.filter((x) => x.clave !== '_CAL_AVISADOS');
   e.correos.length = 0;
   const r = e.nucleo.ejecutar('compartirCalendario', 'coord@empresa.com');
   assert.ok(r.nuevos.includes('coord@empresa.com'));
@@ -381,6 +446,9 @@ test('al compartir el calendario, cada persona nueva recibe el enlace para agreg
   e.correos.length = 0;
   e.nucleo.ejecutar('compartirCalendario', 'coord@empresa.com');
   assert.equal(e.correos.filter((m) => /Agrega el calendario/.test(m.asunto)).length, 0); // no repite
+  e.compartidoCon = []; // aunque Google "olvide" que ya lo tenían, el enlace no se manda dos veces
+  e.nucleo.ejecutar('compartirCalendario', 'coord@empresa.com');
+  assert.equal(e.correos.filter((m) => /Agrega el calendario/.test(m.asunto)).length, 0);
   assert.throws(() => e.nucleo.ejecutar('compartirCalendario', 'ana@empresa.com'), /permiso/);
 });
 

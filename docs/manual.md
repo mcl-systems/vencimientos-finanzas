@@ -7,7 +7,8 @@ Guía para el área financiera: qué hace la app, qué significa cada campo y c�
 La app avisa con anticipación cada declaración o informe que el área debe presentar ante Hacienda y otras instituciones, y guarda quién lo presentó, cuándo y con qué constancia.
 
 - **Quién entra:** solo las personas dadas de alta en *Equipo y roles*.
-- **Cómo entrar:** abre la dirección de la app, escribe tu correo de trabajo y pulsa *Enviarme un código*. Te llega un código de 6 dígitos que vence en 10 minutos. Si la empresa lo activó, también puedes entrar con *Iniciar sesión con Google*.
+- **Cómo entrar con Google (lo más rápido):** pulsa *Continuar con Google* y elige tu cuenta del trabajo. Google confirma que el correo es tuyo; la app nunca ve tu contraseña.
+- **Cómo entrar con código:** escribe tu correo de trabajo y pulsa *Enviarme un código*. Te llega un código de 6 dígitos que vence en 10 minutos. Pide uno solo: cada código nuevo anula el anterior.
 - **Cuánto dura la sesión:** 12 horas. Después vuelve a pedir el código.
 - **Ayuda dentro de la app:** el menú *Ayuda y manual* resume este manual y muestra lo que tu rol puede hacer.
 - **Buscar rápido:** pulsa Ctrl + K (Cmd + K en Mac) y escribe el formulario, la obligación o el nombre de una persona.
@@ -83,16 +84,18 @@ La app avisa sola antes de cada fecha y, si nadie presenta, sube el aviso a la j
 | Al día siguiente de vencer | Gerencia General | Correo de escalamiento |
 | Cada lunes | Cada usuario, con lo suyo de la semana | Correo resumen |
 
+- **Un solo correo al día por persona:** si ese día tienes varias fechas, o una tuya y otra que te llega por escalamiento, todo viene junto en el mismo correo, en las secciones *A tu cargo* y *Para tu seguimiento*. Los lunes ese correo incluye también tu semana.
+- **No se repite:** cada aviso sale una sola vez. Si alguien ejecuta la tarea diaria otra vez el mismo día, no se reenvía nada.
 - **Los avisos se detienen** al marcar la tarea como presentada o anulada.
+- **Los días se cambian** en *Configuración → Parámetros* (Días de aviso y Escalamiento).
 - **Los correos** llegan desde la dirección del sistema (por ejemplo, vencimientos@empresa.com). Si respondes, la respuesta le llega a la coordinación.
 
 ### Agregar el calendario a tu Google Calendar (una sola vez)
 
-1. En la app, en *Inicio*, pulsa *Agregar* en el aviso del calendario (también está en *Ayuda y manual → Avisos*).
+1. Pulsa *Agregar a mi calendario* en el correo “Agrega el calendario de vencimientos fiscales”, o *Agregar* en el aviso de *Inicio* de la app.
 2. Google Calendar pregunta si quieres agregar “Vencimientos fiscales”: acepta.
-3. Para recibir la notificación en tu computadora: en Google Calendar, entra a ⚙️ *Configuración → Vencimientos fiscales → Notificaciones de eventos de todo el día* y elige *1 día antes a las 9:00*. Puedes agregar otra de *2 días antes*.
+3. Para recibir la notificación en tu computadora: en Google Calendar, entra a ⚙️ *Configuración → Vencimientos fiscales → Notificaciones de eventos de todo el día* y elige *1 día antes a las 9:00*. Deja una sola notificación: los demás recordatorios ya te llegan por correo.
 4. Si no quieres ver todas las fechas del área, puedes ocultar el calendario; los correos te seguirán avisando de lo tuyo.
-- **Los días se cambian** en *Configuración → Parámetros* (Días de aviso y Escalamiento).
 
 ### Comprobantes
 
@@ -121,7 +124,23 @@ Estas son las tareas más frecuentes de cada persona.
 2. Escribe qué es y ante qué institución se presenta.
 3. Elige cuándo vence y completa el dato. Revisa la frase y la próxima fecha que muestra la app.
 4. Asigna responsable y suplente y define si exige comprobante.
-5. Guarda. Con *Crear ya sus vencimientos*, aparecen de inmediato en el calendario.
+5. Guarda. La app crea las fechas de los próximos 12 meses y las publica en el calendario. Cada día agrega el mes que entra, así que nunca hay que generarlas a mano.
+
+**Ver el historial de una obligación**
+
+1. Ve a *Obligaciones* y toca la obligación (o su botón *Historial*).
+2. Se abre un panel con su porcentaje a tiempo, todos sus vencimientos (pasados y futuros) con la fecha en que se presentó, quién lo hizo y el comprobante, y la lista de cambios: quién la creó, qué se editó y cuándo.
+3. *Exportar CSV* descarga ese historial para auditoría.
+
+**Eliminar una obligación**
+
+1. Abre su historial (o *Editar*) y pulsa *Eliminar*.
+2. La app te muestra antes qué va a pasar y te pide el motivo:
+    - las fechas futuras sin trabajar se borran, con sus eventos del calendario;
+    - las que estaban en curso o vencidas quedan anuladas;
+    - si ya tuvo presentaciones, la obligación no se borra: pasa a la pestaña *Eliminadas* con todo su historial y comprobantes, y se puede *Restaurar*. Si nunca se presentó, se borra por completo.
+
+Si solo quieres pausarla, mejor desmárcala como *Activa*: deja de crear fechas y se quitan las futuras sin trabajar, pero sigue en la lista.
 
 **Cargar muchas obligaciones a la vez**
 
@@ -131,8 +150,7 @@ Estas son las tareas más frecuentes de cada persona.
 
 **Preparar el año siguiente**
 
-1. En *Configuración*, revisa los asuetos del año nuevo.
-2. En *Obligaciones*, pulsa *Generar año* y elige el año.
+En *Configuración*, revisa los asuetos del año nuevo cuando Hacienda publique su calendario. Las fechas se crean solas (siempre 12 meses hacia adelante) y se recalculan al cambiar un asueto.
 
 **Agregar a una persona**
 
@@ -188,7 +206,7 @@ Cada campo de los formularios, en el orden en que aparece en la app.
 | Comprobante al marcar presentada | Según la institución, Exigir siempre o No exigir. | Según la institución |
 | Requiere revisión | Otra persona debe aprobarla antes de presentarla. | Sí, para la renta anual |
 | Implica pago | Agrega el paso Pagada después de Presentada. | Sí, para el IVA |
-| Activa | Si se desactiva, deja de crear fechas nuevas. | Sí |
+| Activa | Si se desactiva, deja de crear fechas y se quitan las futuras que aún no se trabajaron. | Sí |
 | Notas | Instrucciones o documentos necesarios. | Pedir libro de ventas a contabilidad |
 
 ### Institución (Obligaciones → Instituciones)
@@ -255,7 +273,11 @@ Si cae en fin de semana o asueto, la app la corre al siguiente día hábil. Revi
 
 ### ¿Puedo cambiar una fecha ya generada?
 
-Si el cambio es para todos los periodos, edita la obligación. Si es una excepción, crea un vencimiento puntual con *+ Vencimiento* y anula el anterior.
+Si el cambio es para todos los periodos, edita la obligación: las fechas futuras que aún no se trabajaron se recalculan solas con la regla nueva. Si es una excepción, crea un vencimiento puntual con *+ Vencimiento* y anula el anterior.
+
+### Eliminé una obligación por error
+
+Si ya tenía presentaciones, búscala en *Obligaciones → Eliminadas*, abre su historial y pulsa *Restaurar*. Queda inactiva: edítala y márcala como *Activa* para que vuelva a crear fechas.
 
 ### No me deja marcar la tarea como presentada
 
@@ -272,6 +294,10 @@ Su rol es de consulta. Si un día debe ejecutar tareas, la coordinadora lo activ
 ### El equipo creció, ¿qué cambio?
 
 Da de alta a las personas, asígnales obligaciones y, si hace falta, ajusta *Permisos por rol*. No hay que modificar la app.
+
+### Me llegaron correos repetidos
+
+Desde la versión 1.3 cada persona recibe un solo correo al día y los botones no aceptan un segundo clic mientras se guarda. Si aún ves dos avisos iguales, revisa que no tengas también la notificación del calendario con correo: en Google Calendar → *Vencimientos fiscales* → *Notificaciones*, deja solo la de pantalla.
 
 ### ¿Dónde veo quién cambió algo?
 
