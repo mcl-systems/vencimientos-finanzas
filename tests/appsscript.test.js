@@ -77,7 +77,8 @@ function crearGoogle(hoyISO) {
           eventos[id] = ev; return ev;
         },
         getEventById: (id) => eventos[id] || null,
-        getEventsForDay: (d) => Object.values(eventos).filter((e) => e.fecha.getTime() === d.getTime())
+        getEventsForDay: (d) => Object.values(eventos).filter((e) => e.fecha.getTime() === d.getTime()),
+        getEvents: (a, b) => Object.values(eventos).filter((e) => e.fecha >= a && e.fecha <= b).map((e) => ({ getId: e.getId, getTitle: () => e.titulo, deleteEvent: e.deleteEvent }))
       }
     },
     DriveApp: (() => {
@@ -231,6 +232,18 @@ test('Apps Script: doble clic no repite la acción y el calendario no duplica ev
   a.ctx.NUCLEO_ = null;
   a.ctx.nucleo_().sincronizarCalendario(500);
   assert.equal(Object.keys(a.eventos).length, eventosAntes);
+  // eventos sobrantes de versiones anteriores (mismo título, sin vencimiento que los use): se borran
+  const cal = a.g.CalendarApp.getCalendarById('CAL1');
+  const tituloF = Object.values(a.eventos).find((e) => /Extra/.test(e.titulo)).titulo;
+  for (let k = 0; k < 6; k++) cal.createAllDayEvent(tituloF, new Date(2026, 2, 20), { guests: '' });
+  cal.createAllDayEvent('Cumpleaños de Ana', new Date(2026, 2, 20), { guests: '' }); // evento ajeno: no se toca
+  const conTitulo = () => Object.values(a.eventos).filter((e) => e.titulo === tituloF).length;
+  assert.equal(conTitulo(), 7);
+  a.ctx.NUCLEO_ = null;
+  const l = a.ctx.nucleo_().limpiarCalendario();
+  assert.equal(l.borrados, 6);
+  assert.equal(conTitulo(), 1);
+  assert.ok(Object.values(a.eventos).some((e) => e.titulo === 'Cumpleaños de Ana'));
   // tarea diaria dos veces el mismo día: la segunda no envía nada
   a.ctx.tareaDiaria();
   a.correos.length = 0;

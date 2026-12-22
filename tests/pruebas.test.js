@@ -507,3 +507,25 @@ test('editar la regla rehace las fechas futuras y deja constancia de qué cambi�
   assert.match(ed.detalle, /dato de la fecha: 10\.º día hábil/);
   assert.match(ed.detalle, /suplente: — → Luis Delegado/);
 });
+
+test('calendario: se borran los eventos repetidos que dejó una versión anterior, sin tocar los que se usan', () => {
+  const e = entornoConEquipo('2026-12-22');
+  e.nucleo.ejecutar('guardarConfig', 'gf@empresa.com', { valores: {} });
+  e.datos.Config.find((c) => c.clave === 'CALENDARIO_ID').valor = 'cal@group.calendar.google.com';
+  e.nucleo.ejecutar('generarVencimientos', 'gf@empresa.com', { anio: 2027, obligacionIds: ['OB-F211'] });
+  e.nucleo.sincronizarCalendario(500);
+  const usados = e.datos.Vencimientos.filter((v) => v.eventoId).map((v) => v.eventoId);
+  assert.ok(usados.length >= 1);
+  const titulo = e.eventos[usados[0]].titulo;
+  for (let k = 0; k < 11; k++) e.eventos['VIEJO' + k] = { titulo }; // como en el calendario de la captura
+  e.eventos.AJENO = { titulo: 'Reunión de equipo' };
+  const r = e.nucleo.limpiarCalendario();
+  assert.equal(r.borrados, 11);
+  assert.ok(usados.every((id) => e.eventos[id]));
+  assert.ok(e.eventos.AJENO);
+  // sin vencimientos cargados no se borra nada (protección)
+  e.datos.Vencimientos = [];
+  e.eventos.OTRO = { titulo };
+  assert.equal(e.nucleo.limpiarCalendario().borrados, 0);
+});
+

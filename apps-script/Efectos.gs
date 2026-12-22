@@ -78,6 +78,12 @@ function crearEfectosGoogle_() {
         var ev = calendario().getEventById(id);
         if (ev) ev.deleteEvent();
       },
+      /** Eventos del calendario de vencimientos entre dos fechas (aaaa-mm-dd). */
+      listar: function (desde, hasta) {
+        return calendario().getEvents(fechaLocal(desde), fechaLocal(hasta)).map(function (x) {
+          return { id: x.getId(), titulo: x.getTitle(), borrar: function () { x.deleteEvent(); } };
+        });
+      },
       /** Comparte el calendario en modo lectura con los usuarios activos, sin enviar correo de aviso. */
       compartir: function (emails) {
         var id = cfg('CALENDARIO_ID');

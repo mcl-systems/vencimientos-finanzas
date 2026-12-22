@@ -198,6 +198,30 @@ function crearNucleo(store, efectos) {
     store.actualizar('Vencimientos', v.id, { eventoId: id || '', eventoFirma: firma });
     return true;
   }
+  /**
+   * Borra del calendario "Vencimientos fiscales" los eventos que ningún vencimiento usa:
+   * copias repetidas y restos de versiones anteriores. Solo toca eventos creados por la app
+   * (título "Vence: …" o "✔ …"); luego la sincronización vuelve a crear lo que falte.
+   */
+  function limpiarCalendario() {
+    if (!efectos.calendario || !efectos.calendario.listar || !config().CALENDARIO_ID) return { revisados: 0, borrados: 0 };
+    var hoy = efectos.hoy(), usados = {}, borrados = 0, revisados = 0;
+    store.todos('Vencimientos').forEach(function (v) { if (v.eventoId) usados[String(v.eventoId)] = v; });
+    if (!Object.keys(usados).length) return { revisados: 0, borrados: 0 }; // por seguridad: sin datos no se borra nada
+    var vistos = {};
+    efectos.calendario.listar(R.sumarDias(hoy, -400), R.sumarDias(hoy, 420)).forEach(function (ev) {
+      revisados++;
+      if (!/^(Vence: |✔ )/.test(String(ev.titulo || ''))) return;
+      var propio = usados[String(ev.id)];
+      // un mismo evento puede aparecer dos veces en la lista si dura más de un día: se cuenta una vez
+      if (vistos[ev.id]) return;
+      vistos[ev.id] = true;
+      if (propio) return;
+      try { ev.borrar(); borrados++; } catch (e) { /* ya no existe */ }
+    });
+    if (borrados) registrar(null, 'Calendario depurado', borrados + ' evento(s) repetidos o sin vencimiento eliminados');
+    return { revisados: revisados, borrados: borrados };
+  }
   function sincronizarCalendario(limite) {
     var n = 0, errores = 0, max = limite || 40;
     var lista = store.todos('Vencimientos').sort(function (a, b) { return a.fechaVence < b.fechaVence ? -1 : 1; });
@@ -257,6 +281,17 @@ function crearNucleo(store, efectos) {
    * creado por un doble clic o por una versión anterior. Conserva el que tiene avance; los repetidos
    * que ya tienen trabajo no se tocan.
    */
+  /** Obligaciones activas que parecen la misma (mismo formulario o mismo nombre): posibles cargas repetidas. */
+  function obligacionesRepetidas() {
+    var grupos = {};
+    store.todos('Obligaciones').filter(function (o) { return si(o.activa) && !si(o.eliminada); }).forEach(function (o) {
+      var k = R.normalizar(o.formulario || '') ? R.normalizar(o.formulario) + '|' + R.normalizar(o.institucionId || '') + '|' + R.normalizar(o.nombre || '') : R.normalizar(o.nombre || '');
+      (grupos[k] = grupos[k] || []).push(o);
+    });
+    return Object.keys(grupos).filter(function (k) { return grupos[k].length > 1; }).map(function (k) {
+      return grupos[k].map(function (o) { return o.id + ' ' + (o.formulario ? o.formulario + ' · ' : '') + o.nombre; });
+    });
+  }
   function depurarDuplicados() {
     var grupos = {}, quitados = [];
     store.todos('Vencimientos').forEach(function (v) {
@@ -462,7 +497,10 @@ function crearNucleo(store, efectos) {
     if (conHistoria) {
       store.actualizar('Obligaciones', ob.id, { eliminada: true, activa: false, eliminadaEn: efectos.ahora(), eliminadaPor: u.email, motivoEliminacion: motivo, actualizadoEn: efectos.ahora() });
     } else {
-      store.todos('Vencimientos').forEach(function (v) { if (v.obligacionId === ob.id) store.eliminar('Vencimientos', v.id); });
+      store.todos('Vencimientos').forEach(function (v) {
+        if (v.eventoId && efectos.calendario) { try { efectos.calendario.eliminar(v.eventoId); } catch (e) { /* ya no existe */ } }
+        store.eliminar('Vencimientos', v.id);
+      });
       store.eliminar('Obligaciones', ob.id);
     }
     registrar(u, 'Eliminar obligación', ob.nombre + ' — motivo: ' + motivo + ' · ' + borradas + ' fechas futuras borradas, ' + anuladas + ' anuladas' + (conHistoria ? '; se conserva el historial' : '; no tenía presentaciones, se borró por completo'), ob.id);
@@ -890,6 +928,7 @@ function crearNucleo(store, efectos) {
       });
     }
     if (String(cfg.GENERACION_AUTOMATICA || 'SI').toUpperCase() !== 'NO') r.generados = generarHorizonte(store.todos('Obligaciones'), null);
+    try { r.limpieza = limpiarCalendario(); } catch (e) { r.limpieza = { error: String(e.message || e) }; }
     r.calendario = sincronizarCalendario(120);
     r.compartido = compartirCalendario();
     registrar(null, 'Tarea diaria', JSON.stringify(r));
@@ -971,7 +1010,7 @@ function crearNucleo(store, efectos) {
 
   return {
     ejecutar: ejecutar, acciones: A, tareaDiaria: tareaDiaria, instalar: instalar, config: config,
-    usuario: usuario, sincronizarCalendario: sincronizarCalendario, recalcularFechas: recalcularFechas, compartirCalendario: compartirCalendario, generarHorizonte: generarHorizonte, depurarDuplicados: depurarDuplicados
+    usuario: usuario, sincronizarCalendario: sincronizarCalendario, recalcularFechas: recalcularFechas, compartirCalendario: compartirCalendario, generarHorizonte: generarHorizonte, depurarDuplicados: depurarDuplicados, limpiarCalendario: limpiarCalendario, obligacionesRepetidas: obligacionesRepetidas
   };
 }
 

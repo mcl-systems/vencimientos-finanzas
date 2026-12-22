@@ -28,6 +28,7 @@ function crearEntorno(hoy = '2026-02-02') {
       calendario: {
         guardar: (e) => { const id = e.eventoId || 'EV' + (++n); eventos[id] = e; return id; },
         eliminar: (id) => { delete eventos[id]; },
+        listar: () => Object.keys(eventos).map((id) => ({ id, titulo: eventos[id].titulo, borrar: () => { delete eventos[id]; } })),
         compartir: (emails) => { const antes = ent.compartidoCon || []; ent.compartidoCon = emails.slice(); const nuevos = emails.filter((x) => !antes.includes(x)); return { compartidos: nuevos.length, nuevos }; }
       },
       drive: {

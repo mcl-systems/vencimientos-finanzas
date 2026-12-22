@@ -7,7 +7,7 @@ function onOpen() {
     .addItem('2. Generar vencimientos del año…', 'menuGenerar')
     .addSeparator()
     .addItem('Ejecutar tarea diaria ahora', 'tareaDiaria')
-    .addItem('Sincronizar calendario', 'menuSincronizar')
+    .addItem('Limpiar y sincronizar calendario', 'menuSincronizar')
     .addItem('Compartir calendario con el equipo', 'menuCompartir')
     .addItem('Configurar inicio con Google (opcional)…', 'menuClienteGoogle')
     .addItem('Revisar instalación', 'revisarInstalacion')
@@ -54,8 +54,9 @@ function instalar() {
   var hv = libro_().getSheetByName('Vencimientos');
   // (solo las filas vacías: las que ya tienen datos se dejan como están)
   if (hv && hv.getMaxRows() > hv.getLastRow()) hv.getRange(hv.getLastRow() + 1, 1, hv.getMaxRows() - hv.getLastRow(), Math.max(hv.getLastColumn(), TABLAS.Vencimientos.columnas.length)).setNumberFormat('@');
-  var repetidos = 0;
+  var repetidos = 0, limpios = { borrados: 0 };
   try { repetidos = nucleo_().depurarDuplicados(); } catch (e) { console.log(e); }
+  try { limpios = nucleo_().limpiarCalendario(); } catch (e) { console.log(e); }
   NUCLEO_ = null;
 
   ScriptApp.getProjectTriggers().forEach(function (t) {
@@ -65,7 +66,8 @@ function instalar() {
 
   var msg = 'Instalación lista.\n\n• Usuario administrador: ' + yo + ' (Gerente de Finanzas)\n• Catálogo base, feriados 2026–2027 y configuración cargados\n' +
     '• Calendario "Vencimientos fiscales" y carpeta de comprobantes creados\n• Tarea diaria programada a las 6:00 a. m. (una sola)\n' +
-    (repetidos ? '• Vencimientos repetidos eliminados: ' + repetidos + '\n' : '') + '\n' +
+    (repetidos ? '• Vencimientos repetidos eliminados: ' + repetidos + '\n' : '') +
+    (limpios.borrados ? '• Eventos repetidos o sobrantes eliminados del calendario: ' + limpios.borrados + '\n' : '') + '\n' +
     'Siguiente paso: Implementar → Nueva implementación → Aplicación web (Ejecutar como: Yo · Acceso: Cualquier usuario) y copia la URL /exec en web/js/config.js.';
   if (ui) ui.alert(msg); else console.log(msg);
 }
@@ -107,8 +109,20 @@ function menuGenerar() {
 }
 
 function menuSincronizar() {
-  var r = nucleo_().sincronizarCalendario(80);
-  SpreadsheetApp.getUi().alert('Eventos sincronizados: ' + r.sincronizados + (r.errores ? ' · errores: ' + r.errores : '') + '\nSi faltan, vuelve a ejecutar (se procesan por lotes).');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(60000);
+  try {
+    var n = nucleo_();
+    var dup = n.depurarDuplicados();
+    var l = n.limpiarCalendario();
+    var r = n.sincronizarCalendario(150);
+    SpreadsheetApp.flush();
+    SpreadsheetApp.getUi().alert('Calendario revisado.\n\nEventos repetidos o sobrantes eliminados: ' + l.borrados + '\nVencimientos repetidos eliminados: ' + dup +
+      '\nEventos creados o actualizados: ' + r.sincronizados + (r.errores ? ' · errores: ' + r.errores : '') +
+      (r.sincronizados >= 150 ? '\n\nQuedan eventos por actualizar: vuelve a ejecutar esta opción.' : '\n\nListo: el calendario está al día.'));
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function menuCompartir() {
@@ -144,6 +158,9 @@ function revisarInstalacion() {
   ok(!!c.URL_APP, 'URL_APP configurada en la hoja Config (para los enlaces de los correos)');
   ok(true, 'Cuenta dueña (envía correos y crea eventos): ' + (prop_('PROPIETARIO') || 'sin instalar'));
   ok(true, 'Correos disponibles hoy: ' + MailApp.getRemainingDailyQuota());
+  var rep = n.obligacionesRepetidas();
+  ok(!rep.length, rep.length ? 'Obligaciones que parecen repetidas (elimina una de cada grupo en la app):\n   ' + rep.map(function (g) { return g.join('  =  '); }).join('\n   ') : 'Sin obligaciones repetidas');
+  ok(ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'tareaDiaria'; }).length <= 1, 'Una sola tarea diaria programada');
   ok(!!prop_('GOOGLE_CLIENT_ID') || true, 'Inicio con Google: ' + (prop_('GOOGLE_CLIENT_ID') ? 'activado' : 'desactivado (se usa código por correo)'));
   SpreadsheetApp.getUi().alert(lineas.join('\n'));
 }
